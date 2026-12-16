@@ -17,17 +17,17 @@ pageSend = function (u, preselect) {
       <div class="card-pad">
         <div class="form-grid">
           <div class="field full"><label>المستلم</label><select id="send-section">${opts}</select></div>
-          <div class="field full"><label>عنوان المهمة</label><input placeholder="مثال: تجهيز وجبة الفطور لأسبوع الامتحانات"></div>
-          <div class="field full"><label>التفاصيل</label><textarea placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
-          <div class="field"><label>آخر ميعاد للتسليم</label><input value="الأحد ٢٠ ديسمبر ٢٠٢٦" readonly></div>
-          <div class="field"><label>الأولوية</label><select><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
+          <div class="field full"><label>عنوان المهمة</label><input id="send-title" placeholder="مثال: تجهيز وجبة الفطور لأسبوع الامتحانات"></div>
+          <div class="field full"><label>التفاصيل</label><textarea id="send-details" placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
+          <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" value="2026-12-20"></div>
+          <div class="field"><label>الأولوية</label><select id="send-priority"><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
         </div>
         <div class="route-box" style="margin:6px 0 14px">
           <span class="av">${esc(initials(rcv.name))}</span>
           <div><div style="font-weight:600">هتوصل لـ ${esc(rcv.name)}</div>
             <div class="tiny muted">${route.sec ? esc(rcv.roleLabel) + ' — المسؤول الوحيد عن ' + esc(SECTIONS[route.sec].name) : 'المدير — يستلم مهام من الرئيس ومن مسؤولي الأقسام'}</div></div>
         </div>
-        <button class="btn btn-primary btn-block" data-toast="اتسجلت المهمة (تجريبي) — هتوصل لـ ${esc(rcv.name)}">إرسال المهمة</button>
+        <button class="btn btn-primary btn-block" data-save="task">إرسال المهمة</button>
       </div>
     </div>
     <div>
@@ -76,7 +76,7 @@ pageMyTasks = function (u) {
           </div>
         </div>
         <div class="side">${pill(t.status)}
-          ${t.status !== 'done' ? `<button class="btn btn-ghost btn-sm" data-toast="تم تحديث حالة المهمة (تجريبي)">${t.status === 'new' ? 'ابدأ' : 'علّم كخلصت'}</button>` : ''}
+          ${t.status !== 'done' ? `<button class="btn btn-ghost btn-sm" data-task="${t.id}" data-state="${t.status === 'new' ? 'doing' : 'done'}">${t.status === 'new' ? 'ابدأ' : 'علّم كخلصت'}</button>` : ''}
         </div></div>`).join('')}</div></div>
     <div class="note-box" style="margin-top:14px"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></span>
       <span>مسؤول تاني مش شايف المهمة دي، والمدير بس هو اللي بيشوف كل المهام في المعهد.</span></div>`;
@@ -93,12 +93,12 @@ function pageReportNew(u) {
     <div class="card">
       <div class="card-head"><h3>محتوى التقرير</h3><span class="hint">نسخة تجريبية</span></div>
       <div class="card-pad">
-        <div class="field"><label>عنوان التقرير</label><input value="تقرير الأقسام — ديسمبر ٢٠٢٦"></div>
+        <div class="field"><label>عنوان التقرير</label><input id="rep-title" value="تقرير الأقسام — ديسمبر ٢٠٢٦"></div>
         <div class="field"><label>الأقسام</label>
           <div class="chips">${SECTION_ORDER.map((k,i) => `<button type="button" class="chip ${i === 0 ? 'on' : ''}" data-secchip="${k}">${SECTIONS[k].icon} ${esc(SECTIONS[k].name)}</button>`).join('')}</div>
         </div>
         <div class="field"><label>ملاحظة المدير</label>
-          <textarea placeholder="اكتب اللي الرئيس لازم يعرفه: الأرقام المهمة، المخاطر، والقرار المطلوب."></textarea></div>
+          <textarea id="rep-note" placeholder="اكتب اللي الرئيس لازم يعرفه: الأرقام المهمة، المخاطر، والقرار المطلوب."></textarea></div>
         <div class="field"><label>ملف الإكسل</label>
           <div class="route-box" style="background:#f7f9f5;border-color:#d5e0d7">
             <span class="av" style="background:#1c7a52"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="13" width="3" height="4" rx="1"/></svg></span>
@@ -107,7 +107,7 @@ function pageReportNew(u) {
             <button class="btn btn-ghost btn-sm" data-export="kitchen">تصدير</button>
           </div>
         </div>
-        <button class="btn btn-primary btn-block" style="margin-top:6px" data-toast="التقرير اتبعت للرئيس (تجريبي)">إرسال التقرير للرئيس</button>
+        <input type="file" id="rep-file" accept=".csv,.xlsx" style="margin:8px 0"><button class="btn btn-primary btn-block" style="margin-top:6px" data-save="report">إرسال التقرير للرئيس</button>
       </div>
     </div>
     <div class="card">

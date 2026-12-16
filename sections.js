@@ -52,12 +52,12 @@ function opsStaff(cfg) {
         <td>${s.warn ? `<span class="pill late">${s.warn}</span>` : '<span class="pill done">0</span>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><div class="card-head"><h3>إضافة ${esc(cfg.unit)}</h3><span class="hint">تجريبي</span></div>
       <div class="card-pad"><div class="form-grid">
-        <div class="field full"><label>اسم ${esc(cfg.unit)} / ${esc(cfg.unit)}ة *</label><input placeholder="الاسم كامل"></div>
-        <div class="field"><label>التخصص *</label><input placeholder="${cfg.key === 'teachers' ? 'الفصل أو المادة' : 'المنطقة أو المهمة'}"></div>
-        <div class="field"><label>الصفة</label><input placeholder="مثال: أساسي"></div>
-        <div class="field full"><label>ملاحظات الملف</label><textarea placeholder="نقاط القوة والملاحظات"></textarea></div>
+        <div class="field full"><label>اسم ${esc(cfg.unit)} / ${esc(cfg.unit)}ة *</label><input id="st-name" placeholder="الاسم كامل"></div>
+        <div class="field"><label>التخصص *</label><input id="st-spec" placeholder="${cfg.key === 'teachers' ? 'الفصل أو المادة' : 'المنطقة أو المهمة'}"></div>
+        <div class="field"><label>الصفة</label><input id="st-post" placeholder="مثال: أساسي"></div>
+        <div class="field full"><label>ملاحظات الملف</label><textarea id="st-notes" placeholder="نقاط القوة والملاحظات"></textarea></div>
       </div>
-      <button class="btn btn-primary btn-block" data-toast="اتضاف الملف (تجريبي)">حفظ الملف</button></div></div>
+      <button class="btn btn-primary btn-block" data-save="staff">حفظ الملف</button></div></div>
   </div>`;
 }
 
@@ -66,17 +66,18 @@ function opsEvals(cfg) {
     <div class="card"><div class="card-head"><h3>تقييم جديد</h3><span class="hint">كل معيار من ١٠</span></div>
       <div class="card-pad">
         <div class="form-grid">
-          <div class="field"><label>${esc(cfg.unit)} *</label><select>${cfg.staff.map(s => `<option>${esc(s.name)}</option>`).join('')}</select></div>
-          <div class="field"><label>تاريخ التقييم *</label><input value="2026-12-17" readonly></div>
+          <div class="field"><label>${esc(cfg.unit)} *</label><select id="ev-staff">${cfg.staff.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>تاريخ التقييم *</label><input id="ev-date" type="date" value="2026-12-17"></div>
         </div>
         <div style="display:grid;gap:8px;margin:6px 0 12px">
           ${CRIT[cfg.key].map(c => `<div style="display:flex;align-items:center;gap:10px">
             <span style="flex:1;font-size:12px">${esc(c.label)}</span>
-            <input style="width:64px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;text-align:center" value="8" maxlength="2">
+            <input class="ev-score" data-k="${c.k}" style="width:64px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;text-align:center" value="8" maxlength="2">
           </div>`).join('')}
         </div>
+        <div class="field full" style="margin-bottom:10px"><label>ملاحظات التقييم</label><textarea id="ev-notes" placeholder="ملاحظات على التقييم"></textarea></div>
         <div class="note-box" style="margin-bottom:10px"><span class="i">Σ</span><span>المتوسط بيتحسب تلقائي، وأقل من ٧ بيعمل إنذار تلقائي.</span></div>
-        <button class="btn btn-primary btn-block" data-toast="اتسجل التقييم (تجريبي)">حفظ التقييم</button>
+        <button class="btn btn-primary btn-block" data-save="eval">حفظ التقييم</button>
       </div></div>
     <div class="card"><div class="card-head"><h3>آخر التقييمات</h3><span class="hint">${cfg.evals.length}</span></div>
       <table><thead><tr><th>${esc(cfg.unit)}</th><th>التاريخ</th><th>المتوسط</th><th>ملاحظات</th></tr></thead>
@@ -93,9 +94,9 @@ function opsWarnings(cfg) {
         <td class="small">${esc(w.date)}</td><td>${w.state === 'مفتوح' ? '<span class="pill late">مفتوح</span>' : '<span class="pill doing">قيد المراجعة</span>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><div class="card-head"><h3>إنذار جديد</h3><span class="hint">تجريبي</span></div>
       <div class="card-pad"><div class="form-grid">
-        <div class="field full"><label>${esc(cfg.unit)} *</label><select>${cfg.staff.map(s => `<option>${esc(s.name)}</option>`).join('')}</select></div>
-        <div class="field full"><label>سبب الإنذار *</label><textarea placeholder="اكتب السبب بالتفصيل"></textarea></div>
-      </div><button class="btn btn-primary btn-block" data-toast="اتسجل الإنذار (تجريبي)">حفظ الإنذار</button></div></div>
+        <div class="field full"><label>${esc(cfg.unit)} *</label><select id="wn-staff">${cfg.staff.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field full"><label>سبب الإنذار *</label><textarea id="wn-reason" placeholder="اكتب السبب بالتفصيل"></textarea></div>
+      </div><button class="btn btn-primary btn-block" data-save="warning">حفظ الإنذار</button></div></div>
   </div>`;
 }
 
@@ -107,10 +108,10 @@ function opsDirectives(cfg) {
         <td class="small">${esc(d.date)}</td><td>${d.state === 'مكتمل' ? '<span class="pill done">مكتمل</span>' : '<span class="pill doing">قيد التنفيذ</span>'}</td></tr>`).join('')}</tbody></table></div>
     <div class="card"><div class="card-head"><h3>توجيه جديد</h3><span class="hint">تجريبي</span></div>
       <div class="card-pad"><div class="form-grid">
-        <div class="field full"><label>نص التوجيه *</label><textarea placeholder="اكتب التوجيه"></textarea></div>
-        <div class="field"><label>المستلم</label><select><option>كل ${esc(cfg.unitPlural)}</option>${cfg.staff.map(s => `<option>${esc(s.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>حالة التنفيذ</label><select><option>بانتظار التنفيذ</option><option>قيد التنفيذ</option><option>مكتمل</option></select></div>
-      </div><button class="btn btn-primary btn-block" data-toast="اتبعت التوجيه (تجريبي)">حفظ التوجيه</button></div></div>
+        <div class="field full"><label>نص التوجيه *</label><textarea id="dr-body" placeholder="اكتب التوجيه"></textarea></div>
+        <div class="field"><label>المستلم</label><select id="dr-target"><option value="كل ${esc(cfg.unitPlural)}">كل ${esc(cfg.unitPlural)}</option>${cfg.staff.map(s => `<option>${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>حالة التنفيذ</label><select id="dr-state"><option>بانتظار التنفيذ</option><option>قيد التنفيذ</option><option>مكتمل</option></select></div>
+      </div><button class="btn btn-primary btn-block" data-save="directive">حفظ التوجيه</button></div></div>
   </div>`;
 }
 
@@ -190,7 +191,7 @@ function libraryPage(u) {
   const totalLessons = SHEIKHS.reduce((s, x) => s + x.books.reduce((a, b) => a + b.lessons, 0), 0);
   const totalDone = SHEIKHS.reduce((s, x) => s + x.books.reduce((a, b) => a + b.done, 0), 0);
   return pageHead('مكتبة الشيوخ والكتب', 'الشيخ → الكتاب → الدروس، بعلامة «تم» وملاحظات لكل درس — زي برنامج المكتبة.',
-      `<button class="btn btn-primary" data-toast="إضافة شيخ (تجريبي)">+ شيخ</button>`)
+      `<button class="btn btn-primary" data-save="sheikh">+ شيخ</button>`)
   + `<div class="grid-4">
       ${statCard('شيوخ', SHEIKHS.length, 'مسجلين', '👤')}
       ${statCard('كتب', SHEIKHS.reduce((s, x) => s + x.books.length, 0), 'موزعة على مواد', '📗', 'gold')}
@@ -201,7 +202,7 @@ function libraryPage(u) {
       ${SHEIKHS.map(s => `<div class="card"><div class="card-head">
         <div style="display:flex;align-items:center;gap:9px"><span class="sec-ico" style="width:30px;height:30px;font-size:13px;background:var(--gold-soft);color:#8a6a25">${esc(initials(s.name))}</span>
           <div><h3 style="font-size:13px">${esc(s.name)}</h3><div class="tiny muted">${esc(s.subject)}</div></div></div>
-        <button class="btn btn-ghost btn-sm" data-toast="إضافة كتاب (تجريبي)">+ كتاب</button></div>
+        <button class="btn btn-ghost btn-sm" data-save="book" data-sheikh="${s.id}">+ كتاب</button></div>
         <div class="card-pad" style="padding-top:8px">
           ${s.books.map(b => `<div style="margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;font-size:12.5px"><b>${esc(b.title)}</b><span class="tiny muted">${b.done}/${b.lessons}</span></div>

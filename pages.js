@@ -324,7 +324,7 @@ function pageMyTasks(u) {
           </div>
         </div>
         <div class="side">${pill(t.status)}
-          ${t.status !== 'done' ? `<button class="btn btn-ghost btn-sm" data-toast="تم تحديث حالة المهمة (تجريبي)">${t.status === 'new' ? 'ابدأ' : 'علّم كخلصت'}</button>` : ''}
+          ${t.status !== 'done' ? `<button class="btn btn-ghost btn-sm" data-task="${t.id}" data-state="${t.status === 'new' ? 'doing' : 'done'}">${t.status === 'new' ? 'ابدأ' : 'علّم كخلصت'}</button>` : ''}
         </div></div>`).join('')}</div></div>
     <div class="note-box" style="margin-top:14px"><span class="i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></span>
       <span>مسؤول تاني مش شايف المهمة دي، والمدير بس هو اللي بيشوف كل المهام في المعهد.</span></div>`;

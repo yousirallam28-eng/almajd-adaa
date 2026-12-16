@@ -1,6 +1,6 @@
 /* الهيكل والتنقل */
 const q = new URLSearchParams(location.search);
-let currentUser = USERS[q.get('u')] || null;
+let currentUser = null;
 let currentPage = q.get('p') || null;
 let currentSec = q.get('sec') || null;
 let currentReport = q.get('r') || null;
@@ -103,6 +103,7 @@ function shell(u, page, sec) {
           <span class="date-chip hide-sm">${esc(today)}</span>
           <div class="user-chip"><span class="av">${esc(u.initial)}</span>
             <div><b>${esc(u.name)}</b><span>${esc(u.roleLabel)}</span></div></div>
+          <button class="icon-btn" title="الإشعارات" data-bell="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 13 6 9Z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg><span class="bell-dot" id="bellCount" hidden>0</span></button>
           <button class="icon-btn" title="تسجيل الخروج" data-logout="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M12 3v9"/><path d="M7.5 6.2a7 7 0 1 0 9 0"/></svg></button>
         </div>
       </header>
@@ -146,7 +147,7 @@ document.addEventListener('click', e => {
   if (exp) { exportSection(exp.dataset.export); return; }
   const toast = e.target.closest('[data-toast]');
   if (toast) { showToast(toast.dataset.toast); return; }
-  if (e.target.closest('[data-logout]')) { currentUser = null; currentPage = null; render(); return; }
+  if (e.target.closest('[data-logout]')) { CLOUD.logout(); return; }
   if (e.target.closest('[data-menu]')) { menuOpen = !menuOpen; document.getElementById('sidebar').classList.toggle('open', menuOpen); }
 });
 
