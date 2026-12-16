@@ -173,6 +173,13 @@ async function loadAll(){
   CLEANING.openReports = warns.filter(w => w.section === 'cleaning' && w.status === 'مفتوح').length;
   CLEANING.workersPresent = OPS.cleaning.staff.length + ' / ' + OPS.cleaning.staff.length;
 
+  /* أسماء قديمة (u1..u6) عشان الصفحات اللي كانت بتستخدمها */
+  const pres = Object.values(USERS).find(x => x.role === 'president');
+  const heads = SECTION_ORDER.map(k => USERS[SECTIONS[k].head]).filter(Boolean);
+  [pres, mgr && USERS[mgr.id], ...heads].forEach((usr, i) => {
+    if (usr) Object.defineProperty(USERS, 'u' + (i + 1), {value: usr, enumerable:false, configurable:true});
+  });
+
   /* مسارات الإرسال (ROUTES اتحسبت وقت التحميل بمعرّفات تجريبية) */
   if (typeof ROUTES !== 'undefined') {
     ROUTES.length = 0;
