@@ -4,6 +4,7 @@ let currentUser = USERS[q.get('u')] || null;
 let currentPage = q.get('p') || null;
 let currentSec = q.get('sec') || null;
 let currentReport = q.get('r') || null;
+let currentTab = q.get('t') || null;
 let menuOpen = false;
 
 const app = document.getElementById('app');
@@ -66,8 +67,8 @@ function content(u, page, sec) {
     case 'reports': return pageReports(u);
     case 'people': return pagePeople(u);
     case 'alltasks': return pageAllTasks(u);
-    case 'mytasks': return pageMyTasks(u);
-    case 'section': return pageSection(u);
+    case 'mytasks': return mahamiPage(u);
+    case 'section': return u.section === 'library' ? libraryPage(u) : opsPage(u, currentTab);
     case 'reportview': return pageReportView(u, currentReport || 'r1');
     default: return u.role === 'president' ? pagePresidentDash(u) : u.role === 'manager' ? pageManagerDash(u) : pageMyTasks(u);
   }
@@ -126,6 +127,7 @@ document.addEventListener('click', e => {
   if (go) {
     currentPage = go.dataset.go;
     if (go.dataset.sec) currentSec = go.dataset.sec;
+    if (go.dataset.tab) currentTab = go.dataset.tab;
     menuOpen = false; render(); window.scrollTo(0, 0); return;
   }
   const chip = e.target.closest('[data-secchip]');
@@ -161,6 +163,13 @@ function showToast(msg) {
 
 function exportSection(key) {
   const rows = [['القسم', SECTIONS[key].name], ['التاريخ', TODAY]];
+  if (typeof OPS !== 'undefined' && OPS[key]) {
+    const cfg = OPS[key];
+    rows.push([], [cfg.unit, 'التخصص', 'المتوسط', 'تقييمات', 'إنذارات']);
+    cfg.staff.forEach(s => rows.push([s.name, s.spec, s.avg, s.evals, s.warn]));
+    rows.push([], ['الإنذارات'], ['التاريخ', 'الاسم', 'السبب', 'الحالة']);
+    cfg.warnings.forEach(w => rows.push([w.date, w.staff, w.reason, w.state]));
+  }
   if (key === 'kitchen') {
     rows.push([], ['الصنف', 'المتوفر', 'الحد الأدنى', 'الحالة']);
     KITCHEN.stock.forEach(r => rows.push([r.item, r.qty, r.limit, r.state]));
