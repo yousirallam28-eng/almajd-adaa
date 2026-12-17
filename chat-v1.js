@@ -121,7 +121,7 @@
     if ((CH.msgs[m.thread] || []).some(x => x.id === m.id)) return false;
     CH.msgs[m.thread].push(m);
     CH.msgs[m.thread].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
-    if (!CH.lastTs || m.created_at > CH.lastTs) CH.lastTs = m.created_at;
+    if (!m.pending && (!CH.lastTs || m.created_at > CH.lastTs)) CH.lastTs = m.created_at;
     if (m.media_path) await signOne(m.media_path);
     if (CH.open === m.thread) { paint(); scrollDown(true); markRead(m.thread); }
     else { paintList(); paintNavBadge(); }
@@ -185,6 +185,8 @@
     const who = USERS[m.sender_id] || {};
     const showName = !mine && who.role === 'manager';
     const time = `<span class="ch-t">${esc2(fmtTime(m.created_at))}</span>`;
+    const flag = m.pending ? '<span class="ch-pend">…</span>' : m.failed ? '<span class="ch-fail">!</span>' : '';
+    const meta = `<div class="ch-meta">${flag}${time}</div>`;
     if (m.kind === 'photo') {
       const url = CH.urls[m.media_path];
       return `<div class="ch-row ${mine ? 'me' : 'them'}">
@@ -192,7 +194,7 @@
           ${showName ? `<div class="ch-who">${esc2(who.name || '')}</div>` : ''}
           ${url ? `<img src="${esc2(url)}" alt="صورة" class="ch-img" data-img="${esc2(m.media_path)}" loading="lazy">`
                 : `<div class="ch-img ph">جاري تحميل الصورة…</div>`}
-          <div class="ch-meta">${time}</div>
+          ${meta}
         </div></div>`;
     }
     if (m.kind === 'voice') {
@@ -213,14 +215,14 @@
             </div>
             <span class="ch-dur" data-dur="${esc2(m.id)}">${esc2(fmtDur(m.duration_ms))}</span>
           </div>
-          <div class="ch-meta">${time}</div>
+          ${meta}
         </div></div>`;
     }
     return `<div class="ch-row ${mine ? 'me' : 'them'}">
-      <div class="ch-bub ${mine ? 'out' : 'in'}">
+      <div class="ch-bub ${mine ? 'out' : 'in'}${m.pending ? ' pending' : ''}${m.failed ? ' failed' : ''}">
         ${showName ? `<div class="ch-who">${esc2(who.name || '')}</div>` : ''}
         <div class="ch-txt">${esc2(m.body || '')}</div>
-        <div class="ch-meta">${time}</div>
+        ${meta}
       </div></div>`;
   }
 
@@ -322,7 +324,7 @@
       </button>
       <input type="file" id="chFile" accept="image/*" hidden>
       <input class="ch-input" id="chText" placeholder="اكتب رسالة…" autocomplete="off">
-      <button class="ch-send" id="chSend" aria-label="إرسال" hidden>
+      <button class="ch-send" id="chSend" aria-label="إرسال" hidden disabled>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
       </button>
       <button class="ch-mic" id="chMic" aria-label="تسجيل رسالة صوتية">
@@ -366,7 +368,7 @@
       txt.addEventListener('input', () => {
         const has = txt.value.trim().length > 0;
         const s = document.getElementById('chSend'), m = document.getElementById('chMic');
-        if (s) s.hidden = !has;
+        if (s) { s.hidden = !has; s.disabled = !has; }
         if (m) m.hidden = has;
       });
       txt.addEventListener('keydown', e => {
@@ -426,6 +428,16 @@
     CH.sending = false;
   }
 
+  function settle(tmp, data){
+    const arr = CH.msgs[tmp.thread] || [];
+    const i = arr.findIndex(x => x.id === tmp.id);
+    if (i >= 0) arr.splice(i, 1);
+    if (!arr.some(x => x.id === data.id)) arr.push(data);
+    arr.sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+    if (!CH.lastTs || data.created_at > CH.lastTs) CH.lastTs = data.created_at;
+    if (CH.open === tmp.thread) { paint(); scrollDown(); } else { paintList(); paintNavBadge(); }
+  }
+
   function sendText(){
     const el = document.getElementById('chText');
     if (!el || !CH.open) return;
@@ -433,11 +445,25 @@
     if (!body) return;
     const thread = CH.open;
     el.value = '';
-    const s = document.getElementById('chSend'), m = document.getElementById('chMic');
-    if (s) s.hidden = true;
-    if (m) m.hidden = false;
+    const sb1 = document.getElementById('chSend'), m1 = document.getElementById('chMic');
+    if (sb1) { sb1.hidden = true; sb1.disabled = true; }
+    if (m1) m1.hidden = false;
     el.focus();
-    enqueue(() => pushMessage({thread, sender_id: me().id, kind: 'text', body}));
+    // فقاعة فورية بحالة إرسال
+    const tmp = {id: 'tmp-' + crypto.randomUUID(), thread, sender_id: me().id, kind: 'text', body,
+                 created_at: new Date().toISOString(), pending: true};
+    (CH.msgs[thread] = CH.msgs[thread] || []).push(tmp);
+    if (CH.open === thread) { paint(); scrollDown(true); }
+    enqueue(async () => {
+      const { data, error } = await sb.from('chat_messages').insert({thread, sender_id: me().id, kind: 'text', body}).select().single();
+      if (error || !data) {
+        tmp.pending = false; tmp.failed = true;
+        if (CH.open === thread) paint();
+        toast('الرسالة مبعتتش — حاول تاني');
+        return;
+      }
+      settle(tmp, data);
+    });
   }
 
   function resizeImage(file){
@@ -772,6 +798,11 @@
     .ch-ico-btn:hover{color:var(--forest)}
     .ch-mic,.ch-send{background:var(--forest);color:#fff}
     .ch-mic[hidden],.ch-send[hidden]{display:none!important}
+    .ch-send[disabled]{opacity:.45}
+    .ch-bub.pending{opacity:.7}
+    .ch-bub.failed{border:1px solid var(--red)!important;background:#fdf1ef!important;color:var(--ink)!important}
+    .ch-pend{font-size:10px;opacity:.7;margin-left:4px;line-height:1}
+    .ch-fail{color:var(--red);font-weight:800;font-size:10px;margin-left:4px}
     .ch-empty-ico svg{width:26px;height:26px}
     .ch-rec{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid var(--line-2);background:#fdf6f4;flex:none}
     .ch-rec-dot{width:8px;height:8px;border-radius:50%;background:#c0392b;animation:chpulse 1.1s infinite;flex:none}
