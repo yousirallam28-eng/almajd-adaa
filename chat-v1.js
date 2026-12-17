@@ -7,7 +7,7 @@
   const CH = {
     open: null, msgs: {}, urls: {}, reads: {}, loaded: false, loading: null,
     sub: null, rec: null, playing: null, busy: false, lastCfg: null, unread: 0,
-    lastTs: null, pollTimer: null, joined: false, resubTimer: null
+    lastTs: null, pollTimer: null, joined: false, resubTimer: null, queue: [], sending: false
   };
 
   /* ---------- أدوات ---------- */
@@ -411,19 +411,33 @@
     return data;
   }
 
-  async function sendText(){
+  /* طابور إرسال: مفيش رسالة تتوه ولا تخرج من ترتيبها لو كتبت بسرعة */
+  function enqueue(job){
+    CH.queue.push(job);
+    pump();
+  }
+  async function pump(){
+    if (CH.sending) return;
+    CH.sending = true;
+    while (CH.queue.length) {
+      const job = CH.queue.shift();
+      try { await job(); } catch(e){}
+    }
+    CH.sending = false;
+  }
+
+  function sendText(){
     const el = document.getElementById('chText');
-    if (!el || !CH.open || CH.busy) return;
+    if (!el || !CH.open) return;
     const body = el.value.trim();
     if (!body) return;
-    CH.busy = true;
+    const thread = CH.open;
     el.value = '';
     const s = document.getElementById('chSend'), m = document.getElementById('chMic');
     if (s) s.hidden = true;
     if (m) m.hidden = false;
-    await pushMessage({thread: CH.open, sender_id: me().id, kind: 'text', body});
-    CH.busy = false;
     el.focus();
+    enqueue(() => pushMessage({thread, sender_id: me().id, kind: 'text', body}));
   }
 
   function resizeImage(file){
