@@ -1,0 +1,346 @@
+/* ===== أقسام العمليات: ملف العامل + التوجيهات الإدارية + التقارير + الإدارة (المعايير) ===== */
+(function(){
+  const esc2 = s => (typeof esc === 'function' ? esc(s) : String(s == null ? '' : s));
+
+  /* تاب «الإدارة» في نفس شريط تابات القسم */
+  if (typeof OPS_TABS === 'object' && OPS_TABS && !OPS_TABS.admin) OPS_TABS.admin = 'الإدارة';
+  const D = {};            // section -> {ev, wn, dr, cr}
+  const tried = {};
+  let profileId = null;    // ملف العامل المفتوح
+  let pt = 'evals';        // تاب الملف
+  let rep = {staff: 'all', from: '', to: '', period: 'daily'};
+  let repRows = null;
+
+  const canEdit = u => !!u && (u.role === 'president' || u.role === 'manager' || u.role === 'head');
+  const isPres = u => !!u && u.role === 'president';
+  const pct = a => Math.round(Number(a || 0) * 10);
+  const d10 = s => String(s || '').slice(0, 10);
+
+  function bucket(key){
+    if (!D[key]) D[key] = {ev: [], wn: [], dr: [], cr: []};
+    return D[key];
+  }
+
+  async function load(key, force){
+    if (tried[key] && !force) return;
+    tried[key] = true;
+    const b = bucket(key);
+    try {
+      const e = await sb.from('evaluations').select('*').eq('section', key).order('eval_date', {ascending: false});
+      if (e && e.data) b.ev = e.data;
+      const w = await sb.from('warnings').select('*').eq('section', key).order('opened_at', {ascending: false});
+      if (w && w.data) b.wn = w.data;
+      const d = await sb.from('directives').select('*').eq('section', key).order('created_at', {ascending: false});
+      if (d && d.data) b.dr = d.data;
+      const c = await sb.from('criteria').select('*').eq('section', key).order('ord');
+      if (c && c.data) b.cr = c.data;
+    } catch(err) {}
+    try { window.render(); } catch(e) {}
+  }
+
+  const staffOf = (cfg, id) => (cfg.staff || []).find(s => s.id === id) || {};
+  const evOf = (key, id) => bucket(key).ev.filter(e => e.staff_id === id);
+  const wnOf = (key, id) => bucket(key).wn.filter(w => w.staff_id === id);
+
+  function weekStart(iso){
+    const d = new Date(iso + 'T12:00:00Z');
+    const day = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - day);
+    return d.toISOString().slice(0, 10);
+  }
+
+  /* ---------- ملف العامل ---------- */
+  function staffProfile(u, cfg){
+    const s = staffOf(cfg, profileId);
+    const evs = evOf(cfg.key, profileId);
+    const wns = wnOf(cfg.key, profileId);
+    const today = new Date().toISOString().slice(0, 10);
+    const wk = weekStart(today), mo = today.slice(0, 7);
+    const avg = evs.length ? (evs.reduce((a, e) => a + Number(e.avg || 0), 0) / evs.length) : null;
+    const wEv = evs.filter(e => weekStart(d10(e.eval_date)) === wk);
+    const mEv = evs.filter(e => d10(e.eval_date).slice(0, 7) === mo);
+    const wAvg = wEv.length ? wEv.reduce((a, e) => a + Number(e.avg || 0), 0) / wEv.length : null;
+    const mAvg = mEv.length ? mEv.reduce((a, e) => a + Number(e.avg || 0), 0) / mEv.length : null;
+    const last12 = evs.slice(0, 12);
+
+    const tab = pt === 'warnings'
+      ? (wns.length ? `<table><thead><tr><th>التاريخ</th><th>السبب</th><th>الحالة</th><th>سجّلها</th></tr></thead><tbody>${wns.map(w => `<tr>
+          <td class="small">${esc2(d10(w.opened_at))}</td><td class="small">${esc2(w.reason || '—')}</td>
+          <td><span class="pill ${w.status === 'تمت المراجعة' ? 'done' : 'late'}">${esc2(w.status || 'جديد')}</span></td>
+          <td class="small muted">${esc2((USERS[w.created_by] || {}).name || '—')}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="tiny muted" style="padding:14px">مفيش إنذارات على العامل ده.</div>')
+      : (last12.length ? `<table><thead><tr><th>التاريخ</th><th>المتوسط</th><th>النسبة</th><th>ملاحظات</th><th></th></tr></thead><tbody>${last12.map(e => `<tr>
+          <td class="small">${esc2(d10(e.eval_date))}</td><td><b>${Number(e.avg || 0)}</b>/10</td>
+          <td class="small">${pct(e.avg)}٪</td><td class="small muted">${esc2(e.notes || '—')}</td>
+          <td><button class="btn btn-ghost btn-sm" data-ops-why="${e.id}">ليه الدرجة دي؟</button></td></tr>`).join('')}</tbody></table>`
+        : '<div class="tiny muted" style="padding:14px">مفيش تقييمات مسجلة للعامل ده.</div>');
+
+    return pageHead(s.name || 'ملف العامل', 'بيانات العامل، متوسطاته، وتقييماته وإنذاراته في مكان واحد.',
+      `<button class="btn btn-ghost btn-sm" data-ops-back="1">رجوع للملفات</button>`)
+    + `<div class="grid-4" style="margin-bottom:14px">
+        ${statCard('المتوسط العام', avg == null ? '—' : Number(avg).toFixed(1) + '/10', avg == null ? 'مفيش تقييمات' : pct(avg) + '٪', '⭐', 'gold')}
+        ${statCard('متوسط الأسبوع', wAvg == null ? '—' : Number(wAvg).toFixed(1) + '/10', wEv.length + ' تقييم', '📅')}
+        ${statCard('متوسط الشهر', mAvg == null ? '—' : Number(mAvg).toFixed(1) + '/10', mEv.length + ' تقييم', '📈')}
+        ${statCard('إنذارات', wns.length, 'إجمالي', '⚠️', wns.length ? 'red' : '')}
+      </div>
+      <div class="grid-2" style="align-items:start">
+        <div class="card"><div class="card-head"><h3>ملخص الملف</h3></div>
+          <div class="card-pad">
+            <div class="kv"><span class="muted">التخصص</span><b>${esc2(s.spec || '—')}</b></div>
+            <div class="kv"><span class="muted">الصفة</span><b>${esc2(s.post || '—')}</b></div>
+            <div class="kv"><span class="muted">ملاحظات الملف</span><b>${esc2(s.notes || '—')}</b></div>
+            <div class="kv"><span class="muted">تاريخ الانضمام</span><b>${esc2(d10(s.created) || '—')}</b></div>
+          </div></div>
+        <div class="card"><div class="card-head"><h3>السجل</h3>
+            <div style="display:flex;gap:6px">
+              <button class="chip ${pt === 'evals' ? 'is-on' : ''}" data-ops-ptab="evals">التقييمات</button>
+              <button class="chip ${pt === 'warnings' ? 'is-on' : ''}" data-ops-ptab="warnings">الإنذارات</button>
+            </div></div>
+          <div class="card-pad" style="padding-top:6px">${tab}</div></div>
+      </div>`;
+  }
+
+  window.opsStaff = function(cfg){
+    if (!cfg) return pageHead('القسم', 'اختار قسم الأول.') + '<div class="card"><div class="card-pad" style="text-align:center;padding:22px 14px"><div class="tiny muted">الصفحة دي بتفتح من جوه قسم. اختار قسم من القائمة.</div></div></div>';
+    load(cfg.key);
+    if (profileId) {
+      const s = staffOf(cfg, profileId);
+      if (s && s.id) return staffProfile(currentUser, cfg);
+      profileId = null;
+    }
+    return `<div class="grid-2" style="align-items:start">
+      <div class="card"><div class="card-head"><h3>ملفات ${esc2(cfg.unitPlural)}</h3><span class="hint">${(cfg.staff || []).length} ملف</span></div>
+        <div class="card-pad" style="padding-top:6px">
+          ${(cfg.staff || []).length ? (cfg.staff).map(s => `<div class="section-row" style="cursor:pointer" data-ops-profile="${s.id}">
+            <span class="sec-ico" style="width:30px;height:30px;font-size:13px">${esc2((typeof initials === 'function' ? initials(s.name) : '•'))}</span>
+            <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:12.5px">${esc2(s.name)}</div>
+              <div class="tiny muted">${esc2(s.spec || '—')} · ${s.evals} تقييم · ${s.warn} إنذار</div></div>
+            <span class="pill ${s.avg >= 8.5 ? 'done' : (s.avg >= 7 ? 'doing' : (s.avg ? 'late' : 'soft'))}">${s.avg ? s.avg : '—'}</span>
+          </div>`).join('') : '<div class="tiny muted" style="padding:10px 0">مفيش ملفات لسه — أضف أول ' + esc2(cfg.unit) + '.</div>'}
+        </div></div>
+      <div class="card"><div class="card-head"><h3>إضافة ${esc2(cfg.unit)}</h3></div>
+        <div class="card-pad"><div class="form-grid">
+          <div class="field full"><label>اسم ${esc2(cfg.unit)} *</label><input id="st-name" placeholder="الاسم كامل"></div>
+          <div class="field"><label>التخصص *</label><input id="st-spec" placeholder="${cfg.key === 'teachers' ? 'الفصل أو المادة' : 'المنطقة أو المهمة'}"></div>
+          <div class="field"><label>الصفة</label><input id="st-post" placeholder="مثال: أساسي"></div>
+          <div class="field full"><label>ملاحظات الملف</label><textarea id="st-notes" placeholder="نقاط القوة والملاحظات"></textarea></div>
+        </div><button class="btn btn-primary btn-block" data-save="staff">حفظ الملف</button></div></div>
+    </div>`;
+  };
+
+  /* ---------- التوجيهات ---------- */
+  const ST = {'بانتظار التنفيذ': 'soft', 'قيد التنفيذ': 'doing', 'مكتمل': 'done'};
+  window.opsDirectives = function(cfg){
+    if (!cfg) return pageHead('القسم', 'اختار قسم الأول.') + '<div class="card"><div class="card-pad" style="text-align:center;padding:22px 14px"><div class="tiny muted">الصفحة دي بتفتح من جوه قسم. اختار قسم من القائمة.</div></div></div>';
+    load(cfg.key);
+    const rows = bucket(cfg.key).dr;
+    return `<div class="grid-2" style="align-items:start">
+      <div class="card"><div class="card-head"><h3>التوجيهات الإدارية</h3><span class="hint">${rows.length}</span></div>
+        <div class="card-pad" style="padding-top:6px">
+          ${rows.length ? rows.map(d => `<div style="border-bottom:1px solid var(--line);padding:10px 0">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+              <div style="min-width:0">
+                <div class="tiny muted">${d.target ? 'توجيه خاص · ' + esc2(d.target) : 'توجيه عام'} · ${esc2(d10(d.created_at))}</div>
+                <div style="font-size:12.5px;font-weight:600;margin-top:2px">${esc2(d.body)}</div>
+              </div>
+              <span class="pill ${ST[d.status] || 'soft'}">${esc2(d.status || 'بانتظار التنفيذ')}</span>
+            </div>
+            <div class="note-box" style="margin-top:8px"><span class="i">↩</span><span>${d.reply ? esc2(d.reply) : 'لم يُسجّل رد بعد.'}</span></div>
+            ${canEdit(currentUser) ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+              <button class="btn btn-ghost btn-sm" data-dr-reply="${d.id}">تسجيل الرد</button>
+              <button class="btn btn-ghost btn-sm" data-dr-state="${d.id}">تغيير الحالة</button>
+              <button class="btn btn-ghost btn-sm" data-dr-del="${d.id}">حذف</button>
+            </div>` : ''}
+          </div>`).join('') : '<div class="tiny muted" style="padding:12px 0">مفيش توجيهات إدارية مسجلة بعد.</div>'}
+        </div></div>
+      <div class="card"><div class="card-head"><h3>توجيه جديد</h3></div>
+        <div class="card-pad"><div class="form-grid">
+          <div class="field full"><label>نص التوجيه *</label><textarea id="dr-body" placeholder="اكتب التوجيه"></textarea></div>
+          <div class="field"><label>المستلم</label><select id="dr-target"><option value="">توجيه عام لكل ${esc2(cfg.unitPlural)}</option>${(cfg.staff || []).map(s => `<option>${esc2(s.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>حالة التنفيذ</label><select id="dr-state"><option>بانتظار التنفيذ</option><option>قيد التنفيذ</option><option>مكتمل</option></select></div>
+        </div><button class="btn btn-primary btn-block" data-save="directive">حفظ التوجيه</button></div></div>
+    </div>`;
+  };
+
+  /* ---------- التقارير ---------- */
+  function reportRows(cfg){
+    const b = bucket(cfg.key);
+    let rows = b.ev.slice();
+    if (rep.staff !== 'all') rows = rows.filter(e => e.staff_id === rep.staff);
+    if (rep.from) rows = rows.filter(e => d10(e.eval_date) >= rep.from);
+    if (rep.to) rows = rows.filter(e => d10(e.eval_date) <= rep.to);
+    const gk = e => rep.period === 'daily' ? d10(e.eval_date) : rep.period === 'weekly' ? weekStart(d10(e.eval_date)) : d10(e.eval_date).slice(0, 7);
+    const groups = {};
+    rows.forEach(e => { (groups[gk(e)] = groups[gk(e)] || []).push(e); });
+    return Object.keys(groups).sort().reverse().map(k => {
+      const g = groups[k];
+      const avg = g.reduce((a, e) => a + Number(e.avg || 0), 0) / g.length;
+      return {key: k, count: g.length, avg, rows: g};
+    });
+  }
+
+  window.opsReport = function(cfg){
+    if (!cfg) return pageHead('القسم', 'اختار قسم الأول.') + '<div class="card"><div class="card-pad" style="text-align:center;padding:22px 14px"><div class="tiny muted">الصفحة دي بتفتح من جوه قسم. اختار قسم من القائمة.</div></div></div>';
+    load(cfg.key);
+    const rows = reportRows(cfg);
+    const all = rows.reduce((a, g) => a + g.count, 0);
+    const avgAll = all ? rows.reduce((a, g) => a + g.avg * g.count, 0) / all : null;
+    const warns = bucket(cfg.key).wn.filter(w => (!rep.from || d10(w.opened_at) >= rep.from) && (!rep.to || d10(w.opened_at) <= rep.to)).length;
+    return pageHead('التقارير', 'اختار العامل والفترة ونوع التجميع، وصدّر النتيجة.')
+    + `<div class="card"><div class="card-head"><h3>فلتر التقرير</h3>
+        <button class="btn btn-ghost btn-sm" data-rep-csv="1">تصدير CSV</button></div>
+      <div class="card-pad">
+        <div class="form-grid">
+          <div class="field"><label>العامل</label><select id="rep-staff"><option value="all">جميع ${esc2(cfg.unitPlural)}</option>${(cfg.staff || []).map(s => `<option value="${s.id}" ${rep.staff === s.id ? 'selected' : ''}>${esc2(s.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>من تاريخ</label><input id="rep-from" type="date" value="${esc2(rep.from)}"></div>
+          <div class="field"><label>إلى تاريخ</label><input id="rep-to" type="date" value="${esc2(rep.to)}"></div>
+          <div class="field"><label>نوع التقرير</label><select id="rep-period">
+            <option value="daily" ${rep.period === 'daily' ? 'selected' : ''}>يومي</option>
+            <option value="weekly" ${rep.period === 'weekly' ? 'selected' : ''}>أسبوعي</option>
+            <option value="monthly" ${rep.period === 'monthly' ? 'selected' : ''}>شهري</option></select></div>
+        </div>
+        <button class="btn btn-primary btn-sm" data-rep-run="1">عرض التقرير</button>
+      </div></div>
+      <div class="grid-4" style="margin:14px 0">
+        ${statCard('عدد التقييمات', all, 'في الفترة', '🧾')}
+        ${statCard('المتوسط', avgAll == null ? '—' : Number(avgAll).toFixed(1) + '/10', avgAll == null ? 'مفيش بيانات' : pct(avgAll) + '٪', '📊', 'gold')}
+        ${statCard('إنذارات', warns, 'في الفترة', '⚠️', warns ? 'red' : '')}
+        ${statCard('التجميع', rep.period === 'daily' ? 'يومي' : rep.period === 'weekly' ? 'أسبوعي' : 'شهري', 'نوع التقرير', '🗓')}
+      </div>
+      ${rows.length ? rows.map(g => `<div class="card" style="margin-bottom:10px"><div class="card-head">
+          <h3 style="font-size:13px">${esc2(g.key)}</h3><span class="hint">${g.count} تقييم · متوسط ${Number(g.avg).toFixed(1)}/10</span></div>
+          <table><thead><tr><th>${esc2(cfg.unit)}</th><th>التاريخ</th><th>المتوسط</th><th>النسبة</th><th>ملاحظات</th><th>المقيّم</th></tr></thead>
+          <tbody>${g.rows.map(e => `<tr><td><b>${esc2(staffOf(cfg, e.staff_id).name || '—')}</b></td>
+            <td class="small">${esc2(d10(e.eval_date))}</td><td><b>${Number(e.avg || 0)}</b>/10</td>
+            <td class="small">${pct(e.avg)}٪</td><td class="small muted">${esc2(e.notes || '—')}</td>
+            <td class="small muted">${esc2((USERS[e.created_by] || {}).name || '—')}</td></tr>`).join('')}</tbody></table></div>`).join('')
+        : '<div class="card"><div class="card-pad" style="text-align:center;padding:24px 14px"><div style="font-size:13.5px;font-weight:600;margin-bottom:6px">مفيش تقييمات في الفترة دي</div><div class="tiny muted">غيّر الفترة أو اختار عامل تاني.</div></div></div>'}`;
+  };
+
+  /* ---------- الإدارة: معايير التقييم (مش حسابات) ---------- */
+  window.opsAdmin = function(cfg){
+    if (!cfg) return pageHead('القسم', 'اختار قسم الأول.') + '<div class="card"><div class="card-pad" style="text-align:center;padding:22px 14px"><div class="tiny muted">الصفحة دي بتفتح من جوه قسم. اختار قسم من القائمة.</div></div></div>';
+    load(cfg.key);
+    const rows = bucket(cfg.key).cr;
+    if (!isPres(currentUser)) {
+      return pageHead('الإدارة', 'إدارة خيارات التقييم.')
+      + `<div class="card"><div class="card-pad" style="text-align:center;padding:24px 14px">
+          <div style="font-size:13.5px;font-weight:600;margin-bottom:6px">الصفحة دي للرئيس</div>
+          <div class="tiny muted">تعديل معايير التقييم بيتأثر بيه كل الأقسام، فمتاح للرئيس بس. تقدر تشوف المعايير من صفحة التقييمات.</div></div></div>`;
+    }
+    return pageHead('الإدارة', 'خيارات التقييم: الاسم والدرجة القصوى والترتيب. التعديل بيأثر على التقييمات الجديدة، والقديمة بتفضل زي ما هي.',
+      `<button class="btn btn-primary" data-cr-add="1">+ معيار</button>`)
+    + `<div class="card"><div class="card-head"><h3>معايير ${esc2(cfg.title)}</h3><span class="hint">${rows.length}</span></div>
+        <table><thead><tr><th>#</th><th>المعيار</th><th>المفتاح</th><th>الحد الأعلى</th><th>إجراء</th></tr></thead>
+        <tbody>${rows.length ? rows.map(c => `<tr><td class="small">${c.ord}</td><td><b>${esc2(c.label)}</b></td>
+          <td class="small muted">${esc2(c.key)}</td><td class="small">10</td>
+          <td><button class="btn btn-ghost btn-sm" data-cr-edit="${esc2(c.key)}">تعديل</button>
+              <button class="btn btn-ghost btn-sm" data-cr-del="${esc2(c.key)}">حذف</button></td></tr>`).join('')
+          : '<tr><td colspan="5" class="small muted" style="text-align:center;padding:18px">مفيش معايير مسجلة للقسم ده.</td></tr>'}</tbody></table></div>
+      <div class="note-box" style="margin-top:12px"><span class="i">🔒</span><span>الإدارة هنا بتدير <b>معايير التقييم</b> بس — مفيش إنشاء حسابات ولا أدوار من الشاشة دي. الحسابات ثابتة: ستة حسابات بأدوارها (رئيس، مدير، وأربع مسؤولين أقسام).</span></div>`;
+  };
+
+  /* ---------- أحداث ---------- */
+  document.addEventListener('click', async e => {
+    const prof = e.target.closest('[data-ops-profile]');
+    if (prof) { e.preventDefault(); profileId = prof.getAttribute('data-ops-profile'); pt = 'evals'; render(); return; }
+    const back = e.target.closest('[data-ops-back]');
+    if (back) { e.preventDefault(); profileId = null; render(); return; }
+    const ptab = e.target.closest('[data-ops-ptab]');
+    if (ptab) { e.preventDefault(); pt = ptab.getAttribute('data-ops-ptab'); render(); return; }
+
+    const dr = e.target.closest('[data-dr-reply]');
+    if (dr) { e.preventDefault();
+      const id = dr.getAttribute('data-dr-reply');
+      const row = Object.values(D).flatMap(x => x.dr || []).find(d => d.id === id) || {};
+      openModal('رد على التوجيه', [{id:'dr-reply', label:'الرد', value: row.reply || ''}], async () => {
+        const reply = (document.getElementById('dr-reply') || {}).value || '';
+        const res = await sb.from('directives').update({reply, status: 'قيد التنفيذ'}).eq('id', id);
+        if (res && res.error) { toastErr(res.error); return; }
+        closeModal(); showToast('الرد اتسجل');
+        await load(ME.section, true);
+      });
+      return; }
+    const st = e.target.closest('[data-dr-state]');
+    if (st) { e.preventDefault();
+      const id = st.getAttribute('data-dr-state');
+      const order = ['بانتظار التنفيذ', 'قيد التنفيذ', 'مكتمل'];
+      const row = Object.values(D).flatMap(x => x.dr || []).find(d => d.id === id) || {};
+      const next = order[(order.indexOf(row.status) + 1) % order.length];
+      const res = await sb.from('directives').update({status: next}).eq('id', id);
+      if (res && res.error) { toastErr(res.error); return; }
+      showToast('الحالة بقت ' + next);
+      await load(ME.section, true);
+      return; }
+    const dl = e.target.closest('[data-dr-del]');
+    if (dl) { e.preventDefault();
+      const res = await sb.from('directives').delete().eq('id', dl.getAttribute('data-dr-del'));
+      if (res && res.error) { toastErr(res.error); return; }
+      showToast('التوجيه اتحذف'); await load(ME.section, true); return; }
+
+    const run = e.target.closest('[data-rep-run]');
+    if (run) { e.preventDefault();
+      rep.staff = (document.getElementById('rep-staff') || {}).value || 'all';
+      rep.from = (document.getElementById('rep-from') || {}).value || '';
+      rep.to = (document.getElementById('rep-to') || {}).value || '';
+      rep.period = (document.getElementById('rep-period') || {}).value || 'daily';
+      render(); return; }
+
+    const csv = e.target.closest('[data-rep-csv]');
+    if (csv) { e.preventDefault();
+      const cfgKey = ME.section; const cfg = (typeof OPS !== 'undefined' && OPS[cfgKey]) ? OPS[cfgKey] : null;
+      if (!cfg) return;
+      const rows = reportRows(cfg);
+      const head = ['المجموعة', 'العامل', 'التاريخ', 'المتوسط', 'النسبة', 'ملاحظات', 'المقيّم'];
+      const lines = [head.join(',')];
+      rows.forEach(g => g.rows.forEach(x => lines.push([
+        g.key, (staffOf(cfg, x.staff_id).name || ''), d10(x.eval_date), x.avg, pct(x.avg),
+        (x.notes || '').replace(/,/g, '،'), ((USERS[x.created_by] || {}).name || '')
+      ].join(','))));
+      const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'تقرير-' + cfg.title + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      showToast('التقرير اتصدّر'); return; }
+
+    const crAdd = e.target.closest('[data-cr-add]');
+    if (crAdd) { e.preventDefault();
+      openModal('معيار جديد', [{id:'cr-label', label:'اسم المعيار'}, {id:'cr-key', label:'المفتاح (إنجليزي)'}], async () => {
+        const label = (document.getElementById('cr-label') || {}).value || '';
+        const key = (document.getElementById('cr-key') || {}).value || '';
+        if (!label.trim() || !key.trim()) { showToast('اكتب الاسم والمفتاح'); return; }
+        const ord = bucket(ME.section).cr.length + 1;
+        const res = await sb.from('criteria').insert({section: ME.section, key: key.trim(), label: label.trim(), ord});
+        if (res && res.error) { toastErr(res.error); return; }
+        closeModal(); showToast('المعيار اتضاف'); await load(ME.section, true);
+      });
+      return; }
+    const crEdit = e.target.closest('[data-cr-edit]');
+    if (crEdit) { e.preventDefault();
+      const key = crEdit.getAttribute('data-cr-edit');
+      const row = bucket(ME.section).cr.find(c => c.key === key) || {};
+      openModal('تعديل المعيار', [{id:'cr-label', label:'اسم المعيار', value: row.label || ''}], async () => {
+        const label = (document.getElementById('cr-label') || {}).value || '';
+        const res = await sb.from('criteria').update({label: label.trim()}).eq('section', ME.section).eq('key', key);
+        if (res && res.error) { toastErr(res.error); return; }
+        closeModal(); showToast('اتعدّل'); await load(ME.section, true);
+      });
+      return; }
+    const crDel = e.target.closest('[data-cr-del]');
+    if (crDel) { e.preventDefault();
+      const res = await sb.from('criteria').delete().eq('section', ME.section).eq('key', crDel.getAttribute('data-cr-del'));
+      if (res && res.error) { toastErr(res.error); return; }
+      showToast('المعيار اتحذف'); await load(ME.section, true); return; }
+  });
+
+  if (typeof window.refresh === 'function' && !window.__opsV4Wrapped) {
+    const origRefresh = window.refresh;
+    window.refresh = async function(){
+      const r = await origRefresh.apply(this, arguments);
+      try { for (const k of ['kitchen','cleaning','teachers']) { if (tried[k]) await load(k, true); } } catch(e) {}
+      return r;
+    };
+    window.__opsV4Wrapped = true;
+  }
+})();
