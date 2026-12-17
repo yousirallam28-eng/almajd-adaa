@@ -6,7 +6,8 @@
   const BUCKET = 'chat-media';
   const CH = {
     open: null, msgs: {}, urls: {}, reads: {}, loaded: false, loading: null,
-    sub: null, rec: null, playing: null, busy: false, lastCfg: null, unread: 0
+    sub: null, rec: null, playing: null, busy: false, lastCfg: null, unread: 0,
+    lastTs: null, pollTimer: null, joined: false, resubTimer: null
   };
 
   /* ---------- أدوات ---------- */
@@ -59,6 +60,8 @@
       THREADS.forEach(k => { CH.msgs[k] = []; });
       rows.forEach(m => { if (CH.msgs[m.thread]) CH.msgs[m.thread].push(m); });
       CH.loaded = true;
+      const all = rows.slice();
+      if (all.length) CH.lastTs = all[all.length - 1].created_at;
       await loadReads();
       await signAll();
       CH.loading = null;
@@ -112,22 +115,67 @@
     return THREADS.reduce((n, k) => n + unreadOf(k), 0);
   }
 
-  /* ---------- بث حي ---------- */
+  /* ---------- وصول رسالة (من البث أو الاستطلاع) ---------- */
+  async function addMsg(m){
+    if (!m || !CH.msgs[m.thread]) return false;
+    if ((CH.msgs[m.thread] || []).some(x => x.id === m.id)) return false;
+    CH.msgs[m.thread].push(m);
+    CH.msgs[m.thread].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
+    if (!CH.lastTs || m.created_at > CH.lastTs) CH.lastTs = m.created_at;
+    if (m.media_path) await signOne(m.media_path);
+    if (CH.open === m.thread) { paint(); scrollDown(true); markRead(m.thread); }
+    else { paintList(); paintNavBadge(); }
+    return true;
+  }
+
+  /* ---------- بث حي + إعادة اشتراك ---------- */
   function subscribe(){
     if (CH.sub) return;
     try {
       CH.sub = sb.channel('chat-live')
-        .on('postgres_changes', {event:'INSERT', schema:'public', table:'chat_messages'}, async payload => {
-          const m = payload && payload.new;
-          if (!m || !CH.msgs[m.thread]) return;
-          if ((CH.msgs[m.thread] || []).some(x => x.id === m.id)) return;
-          CH.msgs[m.thread].push(m);
-          if (m.media_path) await signOne(m.media_path);
-          if (CH.open === m.thread) { paint(); scrollDown(true); markRead(m.thread); }
-          else { paintList(); paintNavBadge(); }
+        .on('postgres_changes', {event:'INSERT', schema:'public', table:'chat_messages'}, payload => {
+          addMsg(payload && payload.new);
         })
-        .subscribe();
+        .subscribe(status => {
+          CH.joined = status === 'SUBSCRIBED';
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            CH.joined = false;
+            if (CH.resubTimer) return;
+            CH.resubTimer = setTimeout(() => {
+              CH.resubTimer = null;
+              try { if (CH.sub) sb.removeChannel(CH.sub); } catch(e){}
+              CH.sub = null; subscribe(); poll();
+            }, 2500);
+          }
+        });
     } catch(e){}
+  }
+
+  /* ---------- شبكة أمان: استطلاع خفيف كل ٣ ثواني ---------- */
+  let pollBusy = false;
+  async function poll(){
+    if (pollBusy || !CH.loaded) return;
+    pollBusy = true;
+    try {
+      let q = sb.from('chat_messages')
+        .select('id,thread,sender_id,kind,body,media_path,media_mime,duration_ms,created_at')
+        .order('created_at', {ascending:true}).limit(40);
+      if (CH.lastTs) q = q.gt('created_at', CH.lastTs);
+      const { data, error } = await q;
+      if (!error && data && data.length) {
+        for (const m of data) await addMsg(m);
+      }
+    } catch(e){} finally { pollBusy = false; }
+  }
+
+  function startPoll(){
+    if (CH.pollTimer) return;
+    CH.pollTimer = setInterval(() => {
+      if (!document.getElementById('chatRoot')) { clearInterval(CH.pollTimer); CH.pollTimer = null; return; }
+      if (document.visibilityState === 'hidden') return;
+      if (!CH.joined) { try { if (CH.sub) { sb.removeChannel(CH.sub); CH.sub = null; } } catch(e){} subscribe(); }
+      poll();
+    }, 3000);
   }
 
   /* ---------- رسم الرسائل ---------- */
@@ -336,6 +384,8 @@
       file.addEventListener('change', () => { if (file.files && file.files[0]) sendPhoto(file.files[0]); file.value = ''; });
     }
     paintNavBadge();
+    startPoll();
+    poll();
     try {
       const on = document.querySelector('.tabs .tab.on');
       if (on && on.parentElement && on.parentElement.scrollWidth > on.parentElement.clientWidth) {
@@ -345,6 +395,12 @@
   }
 
   window.addEventListener('resize', () => { if (document.getElementById('chatRoot')) fitCard(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!document.getElementById('chatRoot')) return;
+    if (!CH.joined) { try { if (CH.sub) { sb.removeChannel(CH.sub); CH.sub = null; } } catch(e){} subscribe(); }
+    poll();
+  });
 
   /* ---------- إرسال ---------- */
   async function pushMessage(row){
