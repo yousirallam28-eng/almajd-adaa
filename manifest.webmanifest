@@ -1,0 +1,17 @@
+{
+  "name": "أداء — معهد المجد",
+  "short_name": "أداء",
+  "description": "برنامج معهد المجد الموحد: التقييمات، الإنذارات، التوجيهات الإدارية، والتقارير.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf8ec",
+  "theme_color": "#0f5132",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
