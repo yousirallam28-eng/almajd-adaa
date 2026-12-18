@@ -1,5 +1,5 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v16';
+const V = 'almajd-v17';
 const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css', './styles-v5.css',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './plex-ar-400-arabic.woff2', './plex-ar-600-arabic.woff2', './plex-ar-700-arabic.woff2'];
@@ -8,7 +8,10 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
 });
 
-self.addEventListener('message', e => { if (e.data === 'skip-waiting') self.skipWaiting(); });
+self.addEventListener('message', e => {
+  if (e.data === 'skip-waiting') self.skipWaiting();
+  if (e.data === 'version' && e.source) { try { e.source.postMessage({swVersion: V}); } catch (err) {} }
+});
 
 self.addEventListener('activate', e => {
   e.waitUntil(

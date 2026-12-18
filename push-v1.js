@@ -337,11 +337,37 @@
 
   function refreshPill() { mountSettings(); }
 
+  /* بيسأل الـservice worker عن نسخته ويسجلها مع الاشتراك عشان نعرف الجهاز شغال بأي نسخة */
+  var reportedSw = '';
+  function reportSwVersion(sub) {
+    try {
+      var c = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (!c || !sub) return;
+      var onMsg = function (e) {
+        var v = e.data && e.data.swVersion;
+        if (!v) return;
+        navigator.serviceWorker.removeEventListener('message', onMsg);
+        if (v === reportedSw) return;
+        reportedSw = v;
+        var u = currentUser();
+        if (!u) return;
+        Promise.resolve(sb.from('push_subscriptions').update({sw_version: v}).eq('endpoint', sub.endpoint))
+          .then(function () {}, function () {});
+      };
+      navigator.serviceWorker.addEventListener('message', onMsg);
+      c.postMessage('version');
+    } catch (e) {}
+  }
+
   /* لو المتصفح سامح بالإشعارات من قبل، بنحاول نشترك من غير ما نزعج المستخدم */
   function silentSubscribe() {
     if (!supported() || (isIOS() && !standalone())) return;
     if (Notification.permission !== 'granted') return;
-    subscribe().then(function (r) { if (!r || !r.ok) ensureSaved(); refreshPill(); });
+    subscribe().then(function (r) {
+      if (!r || !r.ok) ensureSaved();
+      currentSub().then(function (sub) { reportSwVersion(sub); });
+      refreshPill();
+    });
   }
 
   /* ---------- مزامنة كتم الشات مع الـservice worker ---------- */
