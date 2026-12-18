@@ -75,6 +75,7 @@
       out.push(btn('data-tx-confirm', t.id, 'تأكيد الإنجاز', 'btn-primary'));
       out.push(btn('data-tx-reject', t.id, 'مش تمام', 'btn-ghost'));
     }
+    if (creator) out.push('<button class="btn btn-sm btn-ghost" style="color:var(--red)" data-tx-del="' + t.id + '">حذف المهمة</button>');
     return out.join('');
   }
 
@@ -221,6 +222,19 @@
       var r3 = await upd(id, { state: 'done' });
       if (r3 && r3.error) { el.disabled = false; toastErr(r3.error); return; }
       showToast('اتعمدت المهمة وخلصت');
+      await refresh(); return;
+    }
+    if ((el = e.target.closest('[data-tx-del]'))) {
+      e.preventDefault(); id = el.getAttribute('data-tx-del');
+      var t = (typeof TASKS !== 'undefined' ? TASKS : []).filter(function (x) { return x.id === id; })[0] || {};
+      var name = t.title || 'المهمة دي';
+      if (!confirm('حذف المهمة «' + name + '»؟\n\nهتختفي من كل القوائم عند كل المستخدمين، ومش هتوقف أي مهمة تانية، وهتتحفظ نسخة منها في الأرشيف.')) return;
+      el.disabled = true;
+      var r5 = await sb.rpc('delete_task', { p_task_id: id });
+      if (r5 && r5.error) { el.disabled = false; toastErr(r5.error); return; }
+      var res = (r5 && r5.data) || {};
+      if (!res.ok) { el.disabled = false; showToast(res.error === 'not_creator' ? 'الحذف لصاحب المهمة بس' : 'مش قادر أحذف المهمة'); return; }
+      showToast('المهمة اتحذفت واتحفظت في الأرشيف');
       await refresh(); return;
     }
     if ((el = e.target.closest('[data-tx-reject]'))) {
