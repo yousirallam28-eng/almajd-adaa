@@ -42,11 +42,16 @@
       return r.pushManager.getSubscription().catch(function () { return null; });
     });
   }
+  function currentUser() {
+    try { if (typeof ME !== 'undefined' && ME && ME.id) return ME; } catch (e) {}
+    return null;
+  }
   function save(sub) {
-    if (!window.ME || !ME.id) return Promise.resolve();
+    var u = currentUser();
+    if (!u) return Promise.resolve();
     var j = sub.toJSON();
     var row = {
-      user_id: ME.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+      user_id: u.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
       device: deviceName(), disabled_at: null
     };
     return sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'})
@@ -110,7 +115,7 @@
   }
 
   function offerOnce() {
-    if (!window.ME || !ME.id) return;
+    if (!currentUser()) return;
     if (Notification.permission === 'granted') { subscribe(); return; }
     if (Notification.permission === 'denied') return;
     if (localStorage.getItem(DISMISS_KEY) === '1') return;
@@ -181,7 +186,7 @@
     var waited = 0;
     var iv = setInterval(function () {
       waited += 1000;
-      if (!window.ME || !ME.id) { if (waited > 60000) clearInterval(iv); return; }
+      if (!currentUser()) { if (waited > 90000) clearInterval(iv); return; }
       clearInterval(iv);
       setTimeout(offerOnce, ASK_AFTER);
     }, 1000);
