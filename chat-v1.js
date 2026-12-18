@@ -364,6 +364,16 @@
           ${meta}
         </div></div>`;
     }
+    if (m.kind === 'video') {
+      const url = CH.urls[m.media_path];
+      return `<div class="ch-row ${mine ? 'me' : 'them'}">
+        <div class="ch-bub ch-photo ${mine ? 'out' : 'in'}">
+          ${showName ? `<div class="ch-who">${esc2(who.name || '')}</div>` : ''}
+          ${url ? `<video src="${esc2(url)}" class="ch-img ch-vid" controls playsinline preload="metadata" data-vid="${esc2(m.media_path)}"></video>`
+                : `<div class="ch-img ph">جاري تحميل الفيديو…</div>`}
+          ${meta}
+        </div></div>`;
+    }
     if (m.kind === 'voice') {
       const bars = Array.from({length: 20}, (_, i) => {
         const h = 5 + ((i * 7 + i * i + 3) % 12);
@@ -434,6 +444,7 @@
       const prefix = last && last.sender_id === u.id ? 'أنت: ' : '';
       const bodyTxt = !last ? 'مفيش رسائل لسه'
         : last.kind === 'photo' ? 'صورة'
+        : last.kind === 'video' ? 'فيديو'
         : last.kind === 'voice' ? 'رسالة صوتية'
         : (last.body || '');
       const prev = prefix + bodyTxt;
@@ -488,10 +499,10 @@
 
   function composerHTML(){
     return `<div class="ch-composer" id="chComposer">
-      <button class="ch-ico-btn" id="chAttach" aria-label="إرفاق صورة">
+      <button class="ch-ico-btn" id="chAttach" aria-label="إرفاق صورة أو فيديو">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5 12.6 21a5 5 0 0 1-7-7l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.4 8.4a1.8 1.8 0 0 1-2.5-2.5l7.7-7.7"/></svg>
       </button>
-      <input type="file" id="chFile" accept="image/*" hidden>
+      <input type="file" id="chFile" accept="image/*,video/*" hidden>
       <input class="ch-input" id="chText" placeholder="اكتب رسالة…" autocomplete="off">
       <button class="ch-send" id="chSend" aria-label="إرسال" hidden disabled>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
@@ -560,7 +571,7 @@
     const att = document.getElementById('chAttach');
     if (att && file) {
       att.addEventListener('click', () => file.click());
-      file.addEventListener('change', () => { if (file.files && file.files[0]) sendPhoto(file.files[0]); file.value = ''; });
+      file.addEventListener('change', () => { const f = file.files && file.files[0]; if (f) sendMedia(f); file.value = ''; });
     }
     paintNavBadge();
     paintMute();
@@ -652,44 +663,25 @@
     });
   }
 
-  function resizeImage(file){
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        const max = 1400;
-        let w = img.naturalWidth, h = img.naturalHeight;
-        const scale = Math.min(1, max / Math.max(w, h));
-        w = Math.round(w * scale); h = Math.round(h * scale);
-        const c = document.createElement('canvas');
-        c.width = w; c.height = h;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        URL.revokeObjectURL(url);
-        c.toBlob(b => b ? resolve({blob: b, width: w, height: h}) : reject(new Error('compress')), 'image/jpeg', 0.85);
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')); };
-      img.src = url;
-    });
-  }
-
+  /* ---------- إرسال صورة: بتتضغط قبل الرفع ---------- */
   async function sendPhoto(file){
     if (!CH.open || CH.busy) return;
     CH.busy = true;
     const list = document.getElementById('chatList');
     const note = document.createElement('div');
     note.className = 'ch-sending';
-    note.textContent = 'بيبعت الصورة…';
+    note.textContent = 'بيجهز الصورة…';
     if (list) { list.appendChild(note); scrollDown(true); }
     try {
-      const { blob, width, height } = await resizeImage(file);
-      const path = CH.open + '/' + crypto.randomUUID() + '.jpg';
-      const up = await sb.storage.from(BUCKET).upload(path, blob, {contentType:'image/jpeg', upsert:false});
+      const r = await MC.compressImage(file);
+      const blob = r.blob || file;
+      const mime = blob.type || 'image/jpeg';
+      const path = CH.open + '/' + crypto.randomUUID() + '.' + MC.extFor(mime);
+      const up = await sb.storage.from(BUCKET).upload(path, blob, {contentType: mime, upsert:false});
       if (up.error) throw up.error;
       await signOne(path);
       const row = await pushMessage({thread: CH.open, sender_id: me().id, kind:'photo', media_path: path,
-        media_mime: 'image/jpeg', media_bytes: blob.size, width, height});
+        media_mime: mime, media_bytes: blob.size, width: r.width || null, height: r.height || null});
       if (!row) throw new Error('insert');
     } catch (err) {
       toast('الصورة مبعتتش: ' + (err && err.message ? err.message : 'حاول تاني'));
@@ -697,6 +689,43 @@
       if (note.parentNode) note.remove();
       CH.busy = false;
     }
+  }
+
+  /* ---------- إرسال فيديو: بنحاول نصغّره، ولو مش ممكن بنرفض بحجم/مدة واضحة ---------- */
+  async function sendVideo(file){
+    if (!CH.open || CH.busy) return;
+    CH.busy = true;
+    const list = document.getElementById('chatList');
+    const note = document.createElement('div');
+    note.className = 'ch-sending';
+    note.textContent = 'بيجهز الفيديو… استنى شوية';
+    if (list) { list.appendChild(note); scrollDown(true); }
+    try {
+      const r = await MC.prepareVideo(file);
+      if (r.error === 'too_long') { toast('الفيديو أطول من ' + MC.limits.videoMaxSec + ' ثانية — قصّره وجرب تاني'); return; }
+      if (r.error === 'too_big') { toast('حجم الفيديو أكبر من ' + Math.round(MC.limits.videoMaxBytes / 1048576) + ' ميجا — جرب فيديو أقصر'); return; }
+      const blob = r.blob || file;
+      const mime = (blob.type && blob.type.indexOf('video/') === 0) ? blob.type : (r.type || 'video/mp4');
+      const path = CH.open + '/' + crypto.randomUUID() + '.' + MC.extFor(mime);
+      const up = await sb.storage.from(BUCKET).upload(path, blob, {contentType: mime, upsert:false});
+      if (up.error) throw up.error;
+      await signOne(path);
+      const row = await pushMessage({thread: CH.open, sender_id: me().id, kind:'video', media_path: path,
+        media_mime: mime, media_bytes: blob.size, width: r.width || null, height: r.height || null,
+        duration_ms: Math.round((r.duration || 0) * 1000)});
+      if (!row) throw new Error('insert');
+    } catch (err) {
+      toast('الفيديو مبعتش: ' + (err && err.message ? err.message : 'حاول تاني'));
+    } finally {
+      if (note.parentNode) note.remove();
+      CH.busy = false;
+    }
+  }
+
+  function sendMedia(file){
+    const t = (file && file.type) || '';
+    if (t.indexOf('video/') === 0) return sendVideo(file);
+    return sendPhoto(file);
   }
 
   /* ---------- الرسائل الصوتية ---------- */
@@ -1021,6 +1050,7 @@
     .ch-photo{padding:4px 4px 3px;background:var(--white);border:1px solid var(--line-2);max-width:70%}
     .ch-photo.out{background:var(--forest);border-color:var(--forest)}
     .ch-img{display:block;width:100%;max-width:210px;border-radius:11px;cursor:pointer}
+    .ch-vid{max-width:240px;background:#000;min-height:120px}
     .ch-img.ph{height:110px;background:var(--forest-3);display:grid;place-items:center;font-size:10px;color:var(--muted)}
     .ch-voice{min-width:180px}
     .ch-vrow{display:flex;align-items:center;gap:8px;padding:1px 0 2px}
@@ -1092,8 +1122,23 @@
     document.head.appendChild(st);
   })();
 
+  /* ---------- تنضيف ملفات الميديا اللي القاعدة طلبت مسحها (أقدم من ٣٠ يوم) ---------- */
+  async function purgeQueuedMedia(){
+    try {
+      const { data, error } = await sb.from('media_purge_queue').select('id,path').is('deleted_at', null).limit(50);
+      if (error || !data || !data.length) return;
+      const rows = data.filter(r => r && r.path);
+      if (!rows.length) return;
+      const del = await sb.storage.from(BUCKET).remove(rows.map(r => r.path));
+      if (del.error) return;
+      await sb.from('media_purge_queue').update({deleted_at: new Date().toISOString()}).in('id', rows.map(r => r.id));
+    } catch (e) {}
+  }
+  setTimeout(purgeQueuedMedia, 4000);
+
   window.CHAT = {
     reload: async () => { CH.loaded = false; await loadAll(); mount(); },
+    purge: purgeQueuedMedia,
     state: () => ({muted: CH.muted, pings: CH.pings, ac: AC ? AC.state : 'none', open: CH.open})
   };
 })();
