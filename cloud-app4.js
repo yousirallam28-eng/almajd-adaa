@@ -194,12 +194,46 @@ async function loadAll(){
 async function boot(){
   const { data } = await sb.auth.getSession();
   if (!data || !data.session) { currentUser = null; render(); return; }
-  await loadAll();
+  /* الجلسة موجودة: نحمّيها. فشل تحميل البيانات مش معناه إن الدخول باطل */
+  let tries = 0;
+  while (tries < 3) {
+    await loadAll();
+    if (LOADED) break;
+    tries++;
+    if (tries < 3) await new Promise(r => setTimeout(r, 900 * tries));
+  }
   ME = USERS[data.session.user.id] || null;
-  if (!ME) { await sb.auth.signOut(); currentUser = null; render(); return; }
+  if (!ME) {
+    if (LOADED) { await sb.auth.signOut(); currentUser = null; render(); return; }
+    retryScreen();
+    return;
+  }
   currentUser = ME;
   render();
   subscribeNotifs();
+}
+
+/* شاشة إعادة محاولة: بتحافظ على الجلسة بدل ما ترجّعه لشاشة الدخول */
+function retryScreen(){
+  app.innerHTML = `<div class="auth">
+    <section class="auth-brand">
+      <div class="auth-watermark" aria-hidden="true"></div>
+      <div class="logo-row"><div class="logo-mark">أ</div>
+        <div class="logo-text"><b>أداء | معهد المجد</b><span>برنامج واحد · خمس أقسام · دخول واحد</span></div></div>
+      <div><h1>النت<br>واقع شوية</h1>
+        <p class="lead">جلسة الدخول محفوظة، بس البيانات ما وصلتش. جرّب تاني بعد لحظة.</p></div>
+      <div class="auth-foot">برنامج معهد المجد الموحد</div>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-box">
+        <h2>ما وصلناش للبيانات</h2>
+        <p class="sub">الدخول لسه محفوظ — مش محتاج تكتب كلمة المرور تاني.</p>
+        <button class="btn btn-primary btn-block" id="retry-btn">جرّب تاني</button>
+      </div>
+    </section>
+  </div>`;
+  const b = document.getElementById('retry-btn');
+  if (b) b.onclick = () => { b.disabled = true; b.textContent = 'بيحاول…'; boot(); };
 }
 
 /* ---------- الإشعارات ---------- */

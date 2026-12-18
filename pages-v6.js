@@ -303,35 +303,22 @@ function pageMyTasks(u) {
 
 /* ============ تسجيل الدخول ============ */
 function pageLogin() {
-  const list = Object.values(USERS).map(u => `<button class="demo-btn" data-login="${u.id}">
-      <span class="av">${esc(u.initial)}</span>
-      <span><b>${esc(u.name)}</b><span>${esc(u.roleLabel)}</span></span>
-      <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M14 6l-5 6 5 6"/></svg></span>
-    </button>`).join('');
+  /* شاشة انتظار محايدة — ممنوع أي قائمة حسابات أو بيانات دخول هنا */
   return `<div class="auth">
     <section class="auth-brand">
+      <div class="auth-watermark" aria-hidden="true"></div>
       <div class="logo-row"><div class="logo-mark">أ</div>
         <div class="logo-text"><b>أداء | معهد المجد</b><span>برنامج واحد · خمس أقسام · دخول واحد</span></div></div>
       <div>
         <h1>كل الأقسام<br>في برنامج واحد</h1>
         <p class="lead">مهامي، أداء المعلمين، المطبخ، النظافة، ومكتبة الشيوخ والكتب — دخول واحد، وكل واحد بيشوف اللي يخصه بس.</p>
-        <div class="auth-values">
-          <div class="auth-value"><i>١</i> الرئيس يبعت المهام لمسؤولين الأقسام</div>
-          <div class="auth-value"><i>٢</i> المدير يتابع تقارير الأقسام كلها</div>
-          <div class="auth-value"><i>٣</i> كل مسؤول يدخل على قسمه هو بس</div>
-        </div>
       </div>
-      <div class="auth-foot">نسخة أولية تجريبية — البيانات وهمية للعرض فقط</div>
+      <div class="auth-foot">برنامج معهد المجد الموحد</div>
     </section>
     <section class="auth-panel">
       <div class="auth-box">
-        <h2>مرحبًا بعودتك</h2>
-        <p class="sub">دخول واحد للبرنامج. اختار الحساب التجريبي اللي عايز تشوفه.</p>
-        <div class="field"><label>اسم المستخدم</label><input value="yousri" readonly></div>
-        <div class="field"><label>كلمة المرور</label><input type="password" value="demo1234" readonly></div>
-        <button class="btn btn-primary btn-block" data-login="u1">تسجيل الدخول</button>
-        <div class="demo-title">حسابات تجريبية — دوس على أي واحد</div>
-        <div class="demo-list">${list}</div>
+        <h2>بنجهّز البرنامج…</h2>
+        <p class="sub">ثانية واحدة.</p>
       </div>
     </section>
   </div>`;

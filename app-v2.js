@@ -122,8 +122,6 @@ function render() {
 
 /* ===== أحداث ===== */
 document.addEventListener('click', e => {
-  const login = e.target.closest('[data-login]');
-  if (login) { currentUser = USERS[login.dataset.login]; currentPage = null; currentSec = null; render(); window.scrollTo(0, 0); return; }
   const go = e.target.closest('[data-go]');
   if (go) {
     currentPage = go.dataset.go;
