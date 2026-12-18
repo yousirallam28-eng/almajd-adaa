@@ -206,6 +206,20 @@
     return sb.from('tasks').update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq('id', id).select();
   }
 
+  /* المدة: مفيش اختيار افتراضي — ولو الصفحة رجعت من كاش قديم بنشيل أي تحديد */
+  function clearDur() {
+    var box = document.getElementById('send-duration');
+    if (!box || box.dataset.picked === '1') return;
+    Array.prototype.forEach.call(box.querySelectorAll('[data-dur]'), function (c) { c.classList.remove('on'); });
+  }
+  setTimeout(clearDur, 1200);
+  document.addEventListener('click', function (e) {
+    var d = e.target.closest('[data-dur]');
+    if (d) { var b0 = document.getElementById('send-duration'); if (b0) b0.dataset.picked = '1'; }
+    var g = e.target.closest('[data-go="send"]');
+    if (g) { var b1 = document.getElementById('send-duration'); if (b1) b1.dataset.picked = ''; setTimeout(clearDur, 150); setTimeout(clearDur, 700); }
+  }, true);
+
   document.addEventListener('click', async function (e) {
     var f1 = e.target.closest('[data-tmy]');
     if (f1) { e.preventDefault(); myFilter = f1.getAttribute('data-tmy'); render(); return; }

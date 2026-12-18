@@ -1,5 +1,10 @@
 /* نسخة ٢ — تعديلات نموذج الأدوار: المدير يبعت، الرئيس يبعت للمدير، تقارير المدير للرئيس */
 
+function todayISO(){
+  var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
 function secSafe(k){ return SECTIONS[k] || {key:k, name:'—', icon:'', cls:''}; }
 const ROUTES = [];
 function mgrUser(){ return Object.values(USERS).find(x => x && x.role === 'manager') || {name:'—', id:null, roleLabel:'المدير'}; }
@@ -34,7 +39,7 @@ pageSend = function (u, preselect) {
           <div class="field full"><label>المستلم</label><select id="send-section">${opts}</select></div>
           <div class="field full"><label>عنوان المهمة</label><input id="send-title" required placeholder="مثال: تجهيز وجبة الفطور لأسبوع الامتحانات"></div>
           <div class="field full"><label>التفاصيل</label><textarea id="send-details" required placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
-          <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" required></div>
+          <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" required dir="ltr" value="${todayISO()}"></div>
           <div class="field"><label>الأولوية</label><select id="send-priority"><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
           <div class="field full"><label>مدة التنفيذ</label>
             <div class="chips" id="send-duration">${[[1,'يوم'],[2,'يومين'],[3,'٣ أيام'],[7,'أسبوع'],[14,'أسبوعين'],[28,'٤ أسابيع']].map(([d,l]) => `<button type="button" class="chip" data-dur="${d}">${l}</button>`).join('')}</div></div>
