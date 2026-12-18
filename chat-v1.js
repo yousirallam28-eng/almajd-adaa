@@ -8,6 +8,8 @@
     open: null, msgs: {}, urls: {}, reads: {}, loaded: false, loading: null,
     sub: null, rec: null, playing: null, busy: false, lastCfg: null, unread: 0,
     lastTs: null, pollTimer: null, joined: false, resubTimer: null, queue: [], sending: false,
+    muted: (function(){ try { return localStorage.getItem('chat-mute') === '1'; } catch(e){ return false; } })(),
+    readyAt: 0, pings: 0,
     peerRead: {}, pc: null, presenceLabel: '', presTimer: null, presClear: null, typingSent: 0, typingKind: null, typingStopTimer: null
   };
 
@@ -27,6 +29,8 @@
     if (!pr) return false;
     try { return Date.parse(pr) >= Date.parse(m.created_at); } catch(e){ return pr >= m.created_at; }
   };
+  const ICON_SOUND = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const ICON_MUTE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></svg>';
   const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.9A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg>';
 
   function fmtTime(iso){
@@ -68,6 +72,7 @@
       THREADS.forEach(k => { CH.msgs[k] = []; });
       rows.forEach(m => { if (CH.msgs[m.thread]) CH.msgs[m.thread].push(m); });
       CH.loaded = true;
+      CH.readyAt = Date.now();
       const all = rows.slice();
       if (all.length) CH.lastTs = all[all.length - 1].created_at;
       await loadReads();
@@ -148,7 +153,10 @@
     CH.msgs[m.thread].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
     if (!m.pending && (!CH.lastTs || m.created_at > CH.lastTs)) CH.lastTs = m.created_at;
     if (m.media_path) await signOne(m.media_path);
-    if (me() && m.sender_id !== me().id) { CH.presenceLabel = ''; paintPresence(); }
+    if (me() && m.sender_id !== me().id) {
+      CH.presenceLabel = ''; paintPresence();
+      if (CH.readyAt && m.created_at && Date.parse(m.created_at) > CH.readyAt) ping();
+    }
     if (CH.open === m.thread) { paint(); scrollDown(true); markRead(m.thread); }
     else { paintList(); paintNavBadge(); }
     return true;
@@ -178,6 +186,44 @@
           }
         });
     } catch(e){}
+  }
+
+  /* ---------- نغمة وصول رسالة (WebAudio، بدون ملف صوت) ---------- */
+  let AC = null;
+  function unlockAudio(){
+    try {
+      if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+    } catch(e){}
+  }
+  function ping(){
+    if (CH.muted || !AC || AC.state !== 'running') return;
+    CH.pings++;
+    try {
+      const t0 = AC.currentTime + 0.01;
+      [[880, 0], [1245, 0.075]].forEach(([f, d]) => {
+        const o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        const st = t0 + d;
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.exponentialRampToValueAtTime(0.05, st + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 0.13);
+        o.connect(g); g.connect(AC.destination);
+        o.start(st); o.stop(st + 0.16);
+      });
+    } catch(e){}
+  }
+  document.addEventListener('pointerdown', unlockAudio, true);
+  document.addEventListener('keydown', unlockAudio, true);
+  document.addEventListener('touchstart', unlockAudio, true);
+
+  function paintMute(){
+    const b = document.getElementById('chMute');
+    if (!b) return;
+    b.innerHTML = CH.muted ? ICON_MUTE : ICON_SOUND;
+    b.classList.toggle('off', CH.muted);
+    b.setAttribute('aria-label', CH.muted ? 'تشغيل صوت الرسائل' : 'كتم صوت الرسائل');
+    b.title = CH.muted ? 'الصوت مقفول' : 'الصوت مفتوح';
   }
 
   /* ---------- الحضور: بيكتب… / بيسجل صوت… ---------- */
@@ -400,6 +446,7 @@
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>`}
       <span class="ch-av sm">${isHead(u) ? ICON_PRES : tIcon(thread)}</span>
       <div class="ch-head-txt"><b>${esc2(title)}</b><span id="chSub" data-base="${esc2(sub)}">${esc2(sub)}</span></div>
+      <button class="ch-mute${CH.muted ? ' off' : ''}" id="chMute" data-mute="1" title="${CH.muted ? 'الصوت مقفول' : 'الصوت مفتوح'}">${CH.muted ? ICON_MUTE : ICON_SOUND}</button>
     </div>`;
   }
 
@@ -473,6 +520,7 @@
       file.addEventListener('change', () => { if (file.files && file.files[0]) sendPhoto(file.files[0]); file.value = ''; });
     }
     paintNavBadge();
+    paintMute();
     if (CH.open) {
       joinPresence(CH.open);
       if (unreadOf(CH.open) > 0) markRead(CH.open);
@@ -759,6 +807,15 @@
     if (back) { e.preventDefault(); CH.open = null; leavePresence(); mount(); return; }
     const play = e.target.closest('[data-play]');
     if (play) { e.preventDefault(); togglePlay(play.getAttribute('data-play')); return; }
+    const mute = e.target.closest('[data-mute]');
+    if (mute) {
+      e.preventDefault();
+      CH.muted = !CH.muted;
+      try { localStorage.setItem('chat-mute', CH.muted ? '1' : '0'); } catch(err){}
+      if (!CH.muted) { unlockAudio(); ping(); }
+      paintMute();
+      return;
+    }
     const img = e.target.closest('[data-img]');
     if (img) { e.preventDefault(); openViewer(img.getAttribute('data-img')); return; }
   });
@@ -902,6 +959,9 @@
     .ch-ticks{display:inline-flex;align-items:center;margin-left:5px;color:#cfe3d8;opacity:.85}
     .ch-ticks.read{color:#9fe0bf;opacity:1}
     .ch-head-txt span.typing{color:var(--forest-2);font-weight:600}
+    .ch-mute{margin-right:auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+      background:var(--white);color:var(--forest);display:grid;place-items:center;flex:none;padding:0}
+    .ch-mute.off{color:var(--muted);background:#f4f2ec}
     .ch-fail{color:var(--red);font-weight:800;font-size:10px;margin-left:4px}
     .ch-empty-ico svg{width:26px;height:26px}
     .ch-rec{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid var(--line-2);background:#fdf6f4;flex:none}
@@ -940,5 +1000,8 @@
     document.head.appendChild(st);
   })();
 
-  window.CHAT = {reload: async () => { CH.loaded = false; await loadAll(); mount(); }};
+  window.CHAT = {
+    reload: async () => { CH.loaded = false; await loadAll(); mount(); },
+    state: () => ({muted: CH.muted, pings: CH.pings, ac: AC ? AC.state : 'none', open: CH.open})
+  };
 })();
