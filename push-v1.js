@@ -9,6 +9,10 @@
   function supported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
+  function inAppBrowser() {
+    var ua = navigator.userAgent || '';
+    return /FBAN|FBAV|FB_IAB|Instagram|Line\/|Twitter|TikTok|Snapchat|MicroMessenger|; wv\)|WebView|GSA\//i.test(ua);
+  }
   function isIOS() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -116,8 +120,25 @@
 
   function offerOnce() {
     if (!currentUser()) return;
+    if (inAppBrowser()) {
+      makePill('🔔 الإشعارات: افتح البرنامج من Chrome', function () {
+        toast('أنت فاتح البرنامج جوه تطبيق تاني. افتحه من متصفح Chrome (أو Safari) عشان الإشعارات تشتغل.');
+      });
+      return;
+    }
+    if (!supported()) {
+      makePill('🔕 الإشعارات مش متاحة في المتصفح ده', function () {
+        toast('المتصفح ده مابيدعمش الإشعارات. افتح البرنامج من Chrome أو Safari.');
+      });
+      return;
+    }
     if (Notification.permission === 'granted') { subscribe(); return; }
-    if (Notification.permission === 'denied') return;
+    if (Notification.permission === 'denied') {
+      makePill('🔕 الإشعارات مقفولة من إعدادات المتصفح', function () {
+        toast('فعّل الإشعارات للموقع من إعدادات المتصفح (أيقونة القفل جنب العنوان) وبعدين افتح البرنامج تاني.');
+      });
+      return;
+    }
     if (localStorage.getItem(DISMISS_KEY) === '1') return;
     if (isIOS() && !standalone()) {
       makePill('🔔 عايز إشعارات على الموبايل؟ اضغط هنا', function () {
@@ -178,7 +199,6 @@
   }
 
   function boot() {
-    if (!supported()) return;
     syncMute();
     setInterval(syncMute, 3000);
     handleHash();
