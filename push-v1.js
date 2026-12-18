@@ -3,8 +3,7 @@
   'use strict';
 
   var VAPID = 'BL697zGuAXY3USoK1w2ShiVgAimTiCxM9_w5rG4MQkKqZENvQfYSsrjoTFBBlmf1L2H2-AbHOJbwlqnqFWXsrrw';
-  var ASK_AFTER = 15000;                 /* مش أول ما الصفحة تفتح */
-  var DISMISS_KEY = 'push-pill-dismissed';
+  var ASK_AFTER = 4000;                 /* مش أول ما الصفحة تفتح */
 
   function supported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -52,14 +51,33 @@
   }
   function save(sub) {
     var u = currentUser();
-    if (!u) return Promise.resolve();
     var j = sub.toJSON();
     var row = {
-      user_id: u.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
+      user_id: u ? u.id : null, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
       device: deviceName(), disabled_at: null
     };
+    if (!u) {
+      try { localStorage.setItem('push-pending-sub', JSON.stringify(row)); } catch (e) {}
+      return Promise.resolve();
+    }
+    try { localStorage.removeItem('push-pending-sub'); } catch (e) {}
     return sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'})
       .then(function () {}, function () {});
+  }
+
+  /* لو الاشتراك اتعمل قبل ما المستخدم يدخل، بنحفظه أول ما ME يبقى موجود */
+  function flushPending() {
+    var raw = null;
+    try { raw = localStorage.getItem('push-pending-sub'); } catch (e) {}
+    if (!raw) return;
+    var u = currentUser();
+    if (!u) return;
+    try {
+      var row = JSON.parse(raw);
+      row.user_id = u.id;
+      sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'})
+        .then(function () { try { localStorage.removeItem('push-pending-sub'); } catch (e) {} }, function () {});
+    } catch (e) {}
   }
 
   function subscribe() {
@@ -118,43 +136,62 @@
     setTimeout(function () { d.remove(); }, 4200);
   }
 
-  function offerOnce() {
-    if (!currentUser()) return;
-    if (inAppBrowser()) {
+  function showState(state) {
+    if (state === 'inapp') {
       makePill('🔔 الإشعارات: افتح البرنامج من Chrome', function () {
         toast('أنت فاتح البرنامج جوه تطبيق تاني. افتحه من متصفح Chrome (أو Safari) عشان الإشعارات تشتغل.');
       });
-      return;
-    }
-    if (!supported()) {
+    } else if (state === 'unsupported') {
       makePill('🔕 الإشعارات مش متاحة في المتصفح ده', function () {
         toast('المتصفح ده مابيدعمش الإشعارات. افتح البرنامج من Chrome أو Safari.');
       });
-      return;
-    }
-    if (Notification.permission === 'granted') { subscribe(); return; }
-    if (Notification.permission === 'denied') {
-      makePill('🔕 الإشعارات مقفولة من إعدادات المتصفح', function () {
+    } else if (state === 'denied') {
+      makePill('🔕 الإشعارات مقفولة من المتصفح', function () {
         toast('فعّل الإشعارات للموقع من إعدادات المتصفح (أيقونة القفل جنب العنوان) وبعدين افتح البرنامج تاني.');
       });
-      return;
-    }
-    if (localStorage.getItem(DISMISS_KEY) === '1') return;
-    if (isIOS() && !standalone()) {
+    } else if (state === 'on') {
+      makePill('✅ الإشعارات شغالة — اضغط للإيقاف', function () {
+        unsubscribe().then(function () { toast('اتوقفت الإشعارات على الجهاز ده'); refreshPill(); });
+      });
+    } else if (state === 'ios') {
       makePill('🔔 عايز إشعارات على الموبايل؟ اضغط هنا', function () {
         if (window.INSTALL && typeof INSTALL.iosSheet === 'function') { try { INSTALL.iosSheet(); return; } catch (e) {} }
         toast('من سفاري: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتح التطبيق من الأيقونة وشغّل الإشعارات');
       });
-      return;
-    }
-    makePill('🔔 شغّل إشعارات الموبايل', function () {
-      subscribe().then(function (r) {
-        if (r.ok) { makePill('✅ الإشعارات شغالة — اضغط للإيقاف', function () { unsubscribe().then(function () { toast('اتوقفت الإشعارات على الجهاز ده'); if (pill) pill.remove(); }); }); toast('تمام، هتوصلك الإشعارات حتى لو التطبيق قافل'); }
-        else if (r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
-        else if (r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح — فعّلها من إعدادات الموقع');
-        else toast('مش قادر أشغّل الإشعارات على المتصفح ده');
+    } else {
+      makePill('🔔 شغّل إشعارات الموبايل', function () {
+        subscribe().then(function (r) {
+          if (r.ok) { toast('تمام، هتوصلك الإشعارات حتى لو التطبيق قافل'); refreshPill(); }
+          else if (r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
+          else if (r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح — فعّلها من إعدادات الموقع');
+          else toast('مش قادر أشغّل الإشعارات دلوقتي — جرّب تاني بعد شوية');
+          refreshPill();
+        });
       });
+    }
+  }
+
+  var lastState = null;
+  function refreshPill() {
+    if (!currentUser()) return;
+    if (inAppBrowser()) { if (lastState !== 'inapp') { lastState = 'inapp'; showState('inapp'); } return; }
+    if (!supported()) { if (lastState !== 'unsupported') { lastState = 'unsupported'; showState('unsupported'); } return; }
+    if (isIOS() && !standalone()) { if (lastState !== 'ios') { lastState = 'ios'; showState('ios'); } return; }
+    var perm = Notification.permission;
+    if (perm === 'denied') { if (lastState !== 'denied') { lastState = 'denied'; showState('denied'); } return; }
+    currentSub().then(function (sub) {
+      var st = sub ? 'on' : 'off';
+      if (lastState === st) return;
+      lastState = st;
+      showState(st);
     });
+  }
+
+  /* لو المتصفح سامح بالإشعارات من قبل، بنحاول نشترك من غير ما نزعج المستخدم */
+  function silentSubscribe() {
+    if (!supported() || (isIOS() && !standalone())) return;
+    if (Notification.permission !== 'granted') return;
+    subscribe().then(function () { refreshPill(); });
   }
 
   /* ---------- مزامنة كتم الشات مع الـservice worker ---------- */
@@ -203,16 +240,27 @@
     setInterval(syncMute, 3000);
     handleHash();
     window.addEventListener('hashchange', handleHash);
+
     var waited = 0;
     var iv = setInterval(function () {
       waited += 1000;
+      flushPending();
       if (!currentUser()) { if (waited > 90000) clearInterval(iv); return; }
       clearInterval(iv);
-      setTimeout(offerOnce, ASK_AFTER);
+      setTimeout(function () {
+        silentSubscribe();
+        refreshPill();
+      }, ASK_AFTER);
     }, 1000);
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && currentUser()) { flushPending(); refreshPill(); }
+    });
+    window.addEventListener('hashchange', function () { if (currentUser()) refreshPill(); });
+    setInterval(function () { if (currentUser()) { flushPending(); refreshPill(); } }, 20000);
   }
 
-  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, status: function () {
+  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, refresh: refreshPill, status: function () {
     return currentSub().then(function (s) { return {supported: supported(), permission: (window.Notification || {}).permission, subscribed: !!s}; });
   }};
 
