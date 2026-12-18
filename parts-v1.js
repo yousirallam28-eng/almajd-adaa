@@ -134,7 +134,7 @@
       var t = idx[(el.innerText || '').trim()];
       if (!t) return;
       var row = el.closest('.task-item') || el.closest('tr');
-      if (!row || row.querySelector('.parts-list, .parts-row')) return;
+      if (!row || row.hasAttribute('data-parts') || row.querySelector('.parts-list')) return;
       var parts = CACHE[t.id] || [];
       var reviewing = t.status === 'review';
       if (!parts.length && !reviewing) return;
@@ -160,6 +160,7 @@
             '<button class="btn btn-ghost btn-sm" data-review="' + esc(t.id) + '" data-ok="0">مش تمام</button></div>';
         }
       }
+      row.setAttribute('data-parts', '1');
       if (row.tagName === 'TR') {
         var tr = document.createElement('tr');
         tr.className = 'parts-row';
