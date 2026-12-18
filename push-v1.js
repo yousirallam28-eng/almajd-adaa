@@ -400,8 +400,14 @@
         var btn = document.querySelector('[data-thread="' + th + '"]');
         if (btn) { btn.click(); ok = true; }
         else {
-          var nav = document.querySelector('[data-page="chat"], [data-go="chat"], [data-nav="chat"], a[href="#chat"]');
-          if (nav) nav.click();
+          var direct = document.querySelector('[data-go="directives"], [data-page="directives"], a[href="#directives"]');
+          var tab = document.querySelector('[data-tab="directives"]');
+          if (direct && tries < 3) direct.click();
+          else if (tab) tab.click();
+          else {
+            var secNav = document.querySelector('[data-go="section"], [data-page="section"]');
+            if (secNav && tries < 8) secNav.click();
+          }
         }
       } else if (h.indexOf('report:') === 0) {
         var rid = h.slice(7);
