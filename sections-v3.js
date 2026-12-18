@@ -155,8 +155,9 @@ function mahamiPage(u) {
   const late = mine.filter(t => t.status === 'late').length;
   const review = mine.filter(t => t.status === 'doing').length;
   const done = mine.filter(t => t.status === 'done').length;
+  const canSend = u.role === 'president' || u.role === 'manager';
   return pageHead('مهامي', 'المهام اللي وصلتك، أهداف الشهر، وحالة كل مهمة — زي برنامج مهامي.',
-      `<button class="btn btn-primary" data-toast="مهمة جديدة (تجريبي)">+ مهمة</button>`)
+      canSend ? `<button class="btn btn-primary" data-go="send">+ مهمة جديدة</button>` : '')
   + `<div class="grid-4">
       ${statCard('مفتوحة', open.length, 'محتاجة شغل', '📥')}
       ${statCard('متأخرة', late, 'فات ميعادها', '⚠️', 'red')}
