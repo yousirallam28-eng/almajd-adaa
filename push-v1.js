@@ -49,6 +49,25 @@
     try { if (typeof ME !== 'undefined' && ME && ME.id) return ME; } catch (e) {}
     return null;
   }
+  var LAST_ERR = '';
+
+  function storePending(row) {
+    try { localStorage.setItem('push-pending-sub', JSON.stringify(row)); } catch (e) {}
+  }
+  function clearPending() {
+    try { localStorage.removeItem('push-pending-sub'); } catch (e) {}
+  }
+  function errText(e) {
+    if (!e) return '';
+    return (e.message || String(e)) + (e.code ? ' [' + e.code + ']' : '');
+  }
+  function escHtml(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  /* بيسجّل الاشتراك في السيرفر، وبيرجّع سبب الفشل بدل ما يبلعه */
   function save(sub) {
     var u = currentUser();
     var j = sub.toJSON();
@@ -56,13 +75,22 @@
       user_id: u ? u.id : null, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth,
       device: deviceName(), disabled_at: null
     };
-    if (!u) {
-      try { localStorage.setItem('push-pending-sub', JSON.stringify(row)); } catch (e) {}
-      return Promise.resolve();
-    }
-    try { localStorage.removeItem('push-pending-sub'); } catch (e) {}
-    return sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'})
-      .then(function () {}, function () {});
+    if (!u) { storePending(row); return Promise.resolve({ok: false, reason: 'no-user'}); }
+    return Promise.resolve(sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'}).select())
+      .then(function (res) {
+        if (res && res.error) {
+          LAST_ERR = errText(res.error);
+          storePending(row);
+          return {ok: false, reason: 'save-failed', error: LAST_ERR};
+        }
+        LAST_ERR = '';
+        clearPending();
+        return {ok: true};
+      }, function (e) {
+        LAST_ERR = errText(e);
+        storePending(row);
+        return {ok: false, reason: 'save-failed', error: LAST_ERR};
+      });
   }
 
   /* لو الاشتراك اتعمل قبل ما المستخدم يدخل، بنحفظه أول ما ME يبقى موجود */
@@ -72,12 +100,15 @@
     if (!raw) return;
     var u = currentUser();
     if (!u) return;
-    try {
-      var row = JSON.parse(raw);
-      row.user_id = u.id;
-      sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'})
-        .then(function () { try { localStorage.removeItem('push-pending-sub'); } catch (e) {} }, function () {});
-    } catch (e) {}
+    var row = null;
+    try { row = JSON.parse(raw); } catch (e) { clearPending(); return; }
+    row.user_id = u.id;
+    Promise.resolve(sb.from('push_subscriptions').upsert(row, {onConflict: 'endpoint'}).select())
+      .then(function (res) {
+        if (res && res.error) { LAST_ERR = errText(res.error); return; }
+        LAST_ERR = '';
+        clearPending();
+      }, function (e) { LAST_ERR = errText(e); });
   }
 
   function subscribe() {
@@ -92,9 +123,11 @@
       return swReg().then(function (r) {
         if (!r) return {ok: false, reason: 'no-sw'};
         return currentSub().then(function (sub) {
-          if (sub) return save(sub).then(function () { return {ok: true, endpoint: sub.endpoint, reused: true}; });
+          if (sub) return save(sub).then(function (sv) { return sv.ok ? {ok: true, endpoint: sub.endpoint, reused: true} : sv; });
           return r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToU8(VAPID)})
-            .then(function (s) { return save(s).then(function () { return {ok: true, endpoint: s.endpoint}; }); })
+            .then(function (s) {
+              return save(s).then(function (sv) { return sv.ok ? {ok: true, endpoint: s.endpoint} : sv; });
+            })
             .catch(function (e) { return {ok: false, reason: 'subscribe-failed', error: String(e && e.message || e)}; });
         });
       });
@@ -104,10 +137,11 @@
   function unsubscribe() {
     return currentSub().then(function (sub) {
       if (!sub) return {ok: true, reason: 'not-subscribed'};
-      var p = sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
-      return Promise.resolve(p).then(function () {}, function () {})
-        .then(function () { return sub.unsubscribe().catch(function () {}); })
-        .then(function () { return {ok: true, reason: 'unsubscribed'}; });
+      return Promise.resolve(sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint))
+        .then(function (res) {
+          if (res && res.error) { LAST_ERR = errText(res.error); return {ok: false, reason: 'delete-failed', error: LAST_ERR}; }
+          return sub.unsubscribe().catch(function () {}).then(function () { return {ok: true, reason: 'unsubscribed'}; });
+        }, function (e) { LAST_ERR = errText(e); return {ok: false, reason: 'delete-failed', error: LAST_ERR}; });
     });
   }
 
@@ -127,15 +161,43 @@
     if (state === 'ios') return {label: 'محتاج تضيف التطبيق للشاشة الرئيسية على iPhone', cls: 'warn'};
     if (state === 'denied') return {label: 'مقفولة من المتصفح', cls: 'off'};
     if (state === 'on') return {label: 'شغالة', cls: 'on'};
+    if (state === 'browser-only') return {label: 'الجهاز مسموح بس مش متسجل', cls: 'warn'};
+    if (state === 'db-error') return {label: 'مش قادر أقرأ التسجيل من السيرفر', cls: 'warn'};
+    if (state === 'granted-nosub') return {label: 'محتاجة تفعيل', cls: 'off'};
+    if (state === 'no-user') return {label: 'سجّل الدخول الأول', cls: 'off'};
     return {label: 'مقفولة', cls: 'off'};
   }
 
+  /* بيسأل السيرفر: الاشتراك ده متسجل فعلًا؟ */
+  function dbRow(u, endpoint) {
+    return Promise.resolve(sb.from('push_subscriptions')
+      .select('id,device,endpoint,created_at')
+      .eq('user_id', u.id).is('disabled_at', null))
+      .then(function (res) {
+        if (res && res.error) { LAST_ERR = errText(res.error); return {error: LAST_ERR, rows: []}; }
+        var rows = res.data || [];
+        var mine = null;
+        if (endpoint) {
+          for (var i = 0; i < rows.length; i++) if (rows[i].endpoint === endpoint) { mine = rows[i]; break; }
+        }
+        return {rows: rows, mine: mine};
+      }, function (e) { LAST_ERR = errText(e); return {error: LAST_ERR, rows: []}; });
+  }
+
+  /* الحالة الحقيقية = اشتراك المتصفح + صف متسجل في السيرفر */
   function currentState() {
     if (inAppBrowser()) return Promise.resolve('inapp');
     if (!supported()) return Promise.resolve('unsupported');
     if (isIOS() && !standalone()) return Promise.resolve('ios');
+    if (!currentUser()) return Promise.resolve('no-user');
     if (Notification.permission === 'denied') return Promise.resolve('denied');
-    return currentSub().then(function (sub) { return sub ? 'on' : 'off'; });
+    return currentSub().then(function (sub) {
+      if (!sub) return Notification.permission === 'granted' ? 'granted-nosub' : 'off';
+      return dbRow(currentUser(), sub.endpoint).then(function (r) {
+        if (r.error) return 'db-error';
+        return r.mine ? 'on' : 'browser-only';
+      });
+    });
   }
 
   function fmtDate(iso) {
@@ -153,33 +215,38 @@
     currentState().then(function (state) {
       var info = stateLabel(state);
       var isOn = state === 'on';
-      var disabled = (state === 'unsupported' || state === 'inapp' || state === 'ios');
-      var devicesP = sb.from('push_subscriptions').select('id,endpoint,device,created_at,disabled_at')
-        .eq('user_id', u.id).is('disabled_at', null).order('created_at', {ascending: false});
-      Promise.resolve(devicesP).then(function (res) {
-        var rows = (res && res.data) || [];
+      var disabled = (state === 'unsupported' || state === 'inapp' || state === 'ios' || state === 'no-user' || state === 'denied');
+      var btnLabel = isOn ? 'إيقاف الإشعارات على الجهاز ده'
+        : (state === 'browser-only' ? 'حاول التسجيل تاني'
+        : (state === 'db-error' ? 'إعادة المحاولة' : 'تشغيل الإشعارات'));
+      dbRow(u, null).then(function (dr) {
         currentSub().then(function (sub) {
           var myEp = sub ? sub.endpoint : null;
+          var rows = dr.rows || [];
           var list = rows.length
             ? rows.map(function (r) {
                 var mine = myEp && r.endpoint === myEp;
                 return '<div class="kv" style="align-items:center;gap:8px">' +
-                  '<span>' + (r.device || 'جهاز') + (mine ? ' <b class="tiny" style="color:#0a4a2c">(الجهاز ده)</b>' : '') +
+                  '<span>' + escHtml(r.device || 'جهاز') + (mine ? ' <b class="tiny" style="color:#0a4a2c">(الجهاز ده)</b>' : '') +
                   '<br><span class="tiny muted">' + fmtDate(r.created_at) + '</span></span>' +
-                  (mine ? '' : '<button class="btn btn-ghost btn-sm" data-push-del="' + r.id + '">إيقاف</button>') +
+                  (mine ? '' : '<button class="btn btn-ghost btn-sm" data-push-del="' + escHtml(r.id) + '">إيقاف</button>') +
                   '</div>';
               }).join('')
-            : '<div class="tiny muted">مفيش أجهزة مسجلة لسه.</div>';
+            : '<div class="tiny muted">' + (dr.error ? 'مش قادر أقرأ الأجهزة من السيرفر.' : 'مفيش أجهزة مسجلة لسه.') + '</div>';
+          var errBox = LAST_ERR && !dr.error && (state === 'browser-only' || state === 'db-error')
+            ? '<div class="tiny" style="color:#a21b1b;margin:6px 0 0">سبب المشكلة: ' + escHtml(LAST_ERR) + '</div>'
+            : (dr.error ? '<div class="tiny" style="color:#a21b1b;margin:6px 0 0">سبب المشكلة: ' + escHtml(dr.error) + '</div>' : '');
 
-        el.innerHTML =
-          '<div class="kv"><span class="muted">الإشعارات</span><b id="pushStateTxt" class="push-state ' + info.cls + '">' + info.label + '</b></div>' +
-          '<div class="tiny muted" id="pushHint" style="margin:6px 0 10px">' + hintFor(state) + '</div>' +
-          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
-            '<button class="btn ' + (isOn ? 'btn-ghost' : 'btn-primary') + ' btn-sm" id="pushToggle"' + (disabled ? ' disabled' : '') + '>' +
-              (isOn ? 'إيقاف الإشعارات على الجهاز ده' : 'تشغيل الإشعارات') + '</button>' +
-          '</div>' +
-          '<div class="tiny muted" style="margin-bottom:6px">الأجهزة المسجلة (' + rows.length + ')</div>' +
-          '<div id="pushDevices">' + list + '</div>';
+          el.innerHTML =
+            '<div class="kv"><span class="muted">الإشعارات</span><b id="pushStateTxt" class="push-state ' + info.cls + '">' + escHtml(info.label) + '</b></div>' +
+            '<div class="tiny muted" id="pushHint" style="margin:6px 0 10px">' + hintFor(state) + '</div>' +
+            '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+              '<button class="btn ' + (isOn ? 'btn-ghost' : 'btn-primary') + ' btn-sm" id="pushToggle"' + (disabled ? ' disabled' : '') + '>' +
+                btnLabel + '</button>' +
+            '</div>' +
+            errBox +
+            '<div class="tiny muted" style="margin-bottom:6px">الأجهزة المسجلة (' + rows.length + ')</div>' +
+            '<div id="pushDevices">' + list + '</div>';
         });
       });
     });
@@ -191,7 +258,37 @@
     if (state === 'ios') return 'على iPhone لازم تضيف البرنامج للشاشة الرئيسية الأول: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتحه من الأيقونة.';
     if (state === 'denied') return 'الإشعارات مرفوضة من إعدادات المتصفح. اضغط أيقونة القفل جنب عنوان الموقع ← الإشعارات ← السماح، وبعدها افتح البرنامج تاني.';
     if (state === 'on') return 'هتوصلك إشعارات الرسايل والتقارير والمهام على الجهاز ده حتى لو البرنامج قافل.';
+    if (state === 'browser-only') return 'المتصفح سامح بالإشعارات، بس الاشتراك لسه ماوصلش للسيرفر. اضغط «حاول التسجيل تاني» — ولو فشل هنكتبلك السبب هنا.';
+    if (state === 'db-error') return 'مش قادر أقرأ أجهزتك من السيرفر دلوقتي. اتأكد من النت واضغط «إعادة المحاولة».';
+    if (state === 'granted-nosub') return 'المتصفح سامح بالإشعارات بس الجهاز مش متسجل. اضغط «تشغيل الإشعارات».';
+    if (state === 'no-user') return 'سجّل الدخول الأول عشان نقدر نسجّل الجهاز ده.';
     return 'شغّلها عشان توصلك الرسايل والتقارير والمهام على الموبايل حتى لو البرنامج قافل.';
+  }
+
+  /* بيعيد تسجيل الاشتراك الموجود على الجهاز في السيرفر */
+  function resave() {
+    return currentSub().then(function (sub) {
+      if (!sub) return subscribe();
+      return save(sub);
+    });
+  }
+
+  /* إصلاح تلقائي: لو المتصفح مشترك والسيرفر مالوش صف، بنحاول نسجل من غير تدخل */
+  var lastAutoSave = 0;
+  function ensureSaved() {
+    if (!currentUser()) return;
+    if (!supported() || (isIOS() && !standalone())) return;
+    if (Notification.permission !== 'granted') return;
+    var now = Date.now();
+    if (now - lastAutoSave < 30000) return;
+    currentSub().then(function (sub) {
+      if (!sub) return;
+      dbRow(currentUser(), sub.endpoint).then(function (r) {
+        if (r.error || r.mine) return;
+        lastAutoSave = now;
+        save(sub).then(function (sv) { if (sv.ok) mountSettings(); });
+      });
+    });
   }
 
   function bindSettings(el) {
@@ -202,12 +299,16 @@
       if (t) {
         t.disabled = true;
         currentState().then(function (state) {
-          var p = state === 'on' ? unsubscribe() : subscribe();
+          var p;
+          if (state === 'on') p = unsubscribe();
+          else if (state === 'browser-only' || state === 'db-error' || state === 'granted-nosub') p = resave();
+          else p = subscribe();
           p.then(function (r) {
-            if (!r.ok && r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح');
-            else if (!r.ok && r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
-            else if (!r.ok) toast('مش قادر أعدّل الإشعارات دلوقتي — جرّب تاني');
-            else toast(state === 'on' ? 'اتوقفت الإشعارات على الجهاز ده' : 'تمام، الإشعارات شغالة');
+            if (r && r.ok) toast(state === 'on' ? 'اتوقفت الإشعارات على الجهاز ده' : 'تمام، الإشعارات شغالة');
+            else if (r && r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح');
+            else if (r && r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
+            else if (r && r.error) toast('مش اتسجل: ' + r.error);
+            else toast('مش قادر أعدّل الإشعارات دلوقتي — جرّب تاني');
             renderSettings(el);
           });
         });
@@ -216,8 +317,12 @@
       var del = e.target.closest('[data-push-del]');
       if (del) {
         del.disabled = true;
-        sb.from('push_subscriptions').update({disabled_at: new Date().toISOString()}).eq('id', del.getAttribute('data-push-del'))
-          .then(function () { toast('اتوقف الجهاز ده'); renderSettings(el); }, function () { toast('مش قادر أوقف الجهاز ده'); });
+        Promise.resolve(sb.from('push_subscriptions').update({disabled_at: new Date().toISOString()}).eq('id', del.getAttribute('data-push-del')))
+          .then(function (res) {
+            if (res && res.error) { LAST_ERR = errText(res.error); toast('مش قادر أوقف الجهاز ده: ' + LAST_ERR); }
+            else toast('اتوقف الجهاز ده');
+            renderSettings(el);
+          }, function (e) { toast('مش قادر أوقف الجهاز ده'); renderSettings(el); });
       }
     });
   }
@@ -227,6 +332,7 @@
     if (!el || !currentUser()) return;
     bindSettings(el);
     renderSettings(el);
+    ensureSaved();
   }
 
   function refreshPill() { mountSettings(); }
@@ -235,7 +341,7 @@
   function silentSubscribe() {
     if (!supported() || (isIOS() && !standalone())) return;
     if (Notification.permission !== 'granted') return;
-    subscribe().then(function () { refreshPill(); });
+    subscribe().then(function (r) { if (!r || !r.ok) ensureSaved(); refreshPill(); });
   }
 
   /* ---------- مزامنة كتم الشات مع الـservice worker ---------- */
@@ -308,7 +414,8 @@
     }, 4000);
   }
 
-  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, mount: mountSettings, refresh: mountSettings, status: function () {
+  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, resave: resave, mount: mountSettings, refresh: mountSettings,
+    state: function () { return currentState(); }, lastError: function () { return LAST_ERR; }, status: function () {
     return currentSub().then(function (s) { return {supported: supported(), permission: (window.Notification || {}).permission, subscribed: !!s}; });
   }};
 
