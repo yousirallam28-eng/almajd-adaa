@@ -299,7 +299,10 @@ function assigneeFor(route){
 }
 
 async function pushPhone(userId, text){
-  try { await sb.functions.invoke('notify', { body: { user_id: userId, text } }); } catch (err) { /* التنبيه على التليفون اختياري */ }
+  /* الإشعار بيتبعت أوتوماتيك من trigger على جدول notifications (مهمة جديدة / رسالة / تقرير)،
+     فمفيش داعي لنداء فنكشن خارجي — والنداء القديم كان بيروح لـfunctions/v1/notify اللي مش موجودة
+     وكان بيطلّع خطأ في الكونسول مع كل مهمة. */
+  return;
 }
 
 document.addEventListener('click', async e => {
