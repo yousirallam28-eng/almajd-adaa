@@ -25,7 +25,7 @@ pageSend = function (u, preselect) {
   if (!route) return pageHead('إرسال مهمة', 'مفيش مستلم متاح لسه.') + '<div class="card"><div class="card-pad"><div class="tiny muted">لسه مفيش مسؤولين متسجلين في الأقسام — أول ما يتضافوا هيظهروا هنا كوجهة للإرسال.</div></div></div>';
   const opts = ROUTES.map(r => `<option value="${r.value}" ${r.value === sel ? 'selected' : ''}>${esc(r.label)}</option>`).join('');
   const rcv = USERS[route.to] || {name:'—', roleLabel:''};
-  return pageHead('إرسال مهمة', 'اختار المستلم — مسؤول قسم أو المدير. المهمة بتوصل للمستلم لوحده.')
+  return pageHead('إضافة مهمة', 'اختار المستلم — مسؤول قسم أو المدير. المهمة بتوصل للمستلم لوحده.')
   + `<div class="grid-2" style="align-items:start">
     <div class="card">
       <div class="card-head"><h3>بيانات المهمة</h3><span class="hint">الاسم والتفاصيل والموعد إجباريين</span></div>
