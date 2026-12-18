@@ -1,6 +1,6 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v1';
-const CORE = ['./', './index.html', './manifest.webmanifest', './logo.svg', './icon.svg', './icon-maskable.svg'];
+const V = 'almajd-v2';
+const CORE = ['./', './index.html', './manifest.webmanifest', './logo-mark-1024.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
