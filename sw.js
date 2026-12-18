@@ -1,5 +1,5 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v15';
+const V = 'almajd-v16';
 const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css', './styles-v5.css',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './plex-ar-400-arabic.woff2', './plex-ar-600-arabic.woff2', './plex-ar-700-arabic.woff2'];
@@ -75,8 +75,8 @@ self.addEventListener('push', function (e) {
     if (isChat && muted) return;
     return self.registration.showNotification(d.title || 'إشعار جديد', {
       body: d.body || '',
-      icon: './icon-192.png',
-      badge: './icon-192.png',
+      icon: 'https://yousirallam28-eng.github.io/almajd-adaa/notif-icon-192.png',
+      badge: 'https://yousirallam28-eng.github.io/almajd-adaa/badge.png',
       tag: d.tag || undefined,
       renotify: !!d.tag,
       vibrate: [90, 40, 90],
