@@ -120,25 +120,21 @@
   }
 
   function decorate() {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('.task-item'));
-    if (!rows.length) return;
+    var titles = Array.prototype.slice.call(document.querySelectorAll('.task-title'));
+    if (!titles.length) return;
     var idx = taskTitleIndex();
     var ids = [];
-    rows.forEach(function (row) {
-      var tEl = row.querySelector('.task-title');
-      var t = tEl ? idx[(tEl.innerText || '').trim()] : null;
-      if (t) ids.push(t.id);
-    });
+    titles.forEach(function (el) { var t = idx[(el.innerText || '').trim()]; if (t) ids.push(t.id); });
     if (!ids.length) return;
-    loadParts(ids).then(function () { paint(rows, idx); });
+    loadParts(ids).then(function () { paint(titles, idx); });
   }
 
-  function paint(rows, idx) {
-    rows.forEach(function (row) {
-      if (row.querySelector('.parts-list')) return;
-      var tEl = row.querySelector('.task-title');
-      var t = tEl ? idx[(tEl.innerText || '').trim()] : null;
+  function paint(titles, idx) {
+    titles.forEach(function (el) {
+      var t = idx[(el.innerText || '').trim()];
       if (!t) return;
+      var row = el.closest('.task-item') || el.closest('tr');
+      if (!row || row.querySelector('.parts-list, .parts-row')) return;
       var parts = CACHE[t.id] || [];
       var reviewing = t.status === 'review';
       if (!parts.length && !reviewing) return;
@@ -164,12 +160,20 @@
             '<button class="btn btn-ghost btn-sm" data-review="' + esc(t.id) + '" data-ok="0">مش تمام</button></div>';
         }
       }
-      var wrap = document.createElement('div');
-      wrap.innerHTML = html;
-      row.querySelector('.body').appendChild(wrap);
-      if (reviewing) {
-        var side = row.querySelector('.side [data-task]');
-        if (side) side.style.display = 'none';
+      if (row.tagName === 'TR') {
+        var tr = document.createElement('tr');
+        tr.className = 'parts-row';
+        var td = document.createElement('td');
+        td.colSpan = 5;
+        td.innerHTML = html;
+        tr.appendChild(td);
+        row.parentNode.insertBefore(tr, row.nextSibling);
+      } else {
+        (row.querySelector('.body') || row).insertAdjacentHTML('beforeend', html);
+        if (reviewing) {
+          var side = row.querySelector('.side [data-task]');
+          if (side) side.style.display = 'none';
+        }
       }
     });
   }
