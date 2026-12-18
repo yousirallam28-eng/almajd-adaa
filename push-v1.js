@@ -377,6 +377,14 @@
           var nav = document.querySelector('[data-page="chat"], [data-nav="chat"], a[href="#chat"]');
           if (nav) nav.click();
         }
+      } else if (h.indexOf('report:') === 0) {
+        var rid = h.slice(7);
+        var repBtn = document.querySelector('[data-report="' + rid + '"]');
+        if (repBtn) { repBtn.click(); ok = true; }
+        else {
+          var inboxNav = document.querySelector('[data-page="inbox"], a[href="#inbox"]');
+          if (inboxNav && tries < 6) inboxNav.click();
+        }
       } else {
         var el = document.querySelector('[data-page="' + h + '"], a[href="#' + h + '"]');
         if (el) { el.click(); ok = true; }
