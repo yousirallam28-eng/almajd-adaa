@@ -36,11 +36,10 @@ pageSend = function (u, preselect) {
           <div class="field full"><label>التفاصيل</label><textarea id="send-details" required placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
           <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" required></div>
           <div class="field"><label>الأولوية</label><select id="send-priority"><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
-          <div class="field full"><label>مدة التنفيذ <span class="hint">— مقترحة، وتقدر تغيّرها</span></label>
+          <div class="field full"><label>مدة التنفيذ</label>
             <div class="chips" id="send-duration">${[[1,'يوم'],[2,'يومين'],[3,'٣ أيام'],[7,'أسبوع'],[14,'أسبوعين'],[28,'٤ أسابيع']].map(([d,l]) => `<button type="button" class="chip" data-dur="${d}">${l}</button>`).join('')}</div></div>
           <div class="field full"><label>التكرار</label>
             <div class="chips" id="send-repeat">${[['none','بدون'],['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']].map(([k,l]) => `<button type="button" class="chip ${k === 'none' ? 'on' : ''}" data-rep="${k}">${l}</button>`).join('')}</div></div>
-          <div class="field full"><div class="tiny muted" id="send-suggest">اكتب عنوان المهمة وأنا أقترح المدة.</div></div>
         </div>
         <div class="route-box" style="margin:6px 0 14px">
           <span class="av">${esc(initials(rcv.name))}</span>
@@ -261,15 +260,7 @@ function pageReportView(u, id) {
   function paint(){
     const box = document.getElementById('send-duration');
     if (!box) return;
-    const titleEl = document.getElementById('send-title');
-    const sug = suggest(titleEl && titleEl.value);
-    if (!box.dataset.touched) {
-      [...box.querySelectorAll('[data-dur]')].forEach(c => c.classList.toggle('on', Number(c.dataset.dur) === sug));
-    }
-    const sel = [...box.querySelectorAll('[data-dur]')].find(c => c.classList.contains('on'));
-    const days = sel ? Number(sel.dataset.dur) : sug;
-    const s = document.getElementById('send-suggest');
-    if (s) s.textContent = 'المدة المقترحة: ' + label(days);
+    /* المدة اختيار يدوي بالكامل — مفيش اقتراح تلقائي ولا قيمة افتراضية */
   }
   document.addEventListener('click', e => {
     const d = e.target.closest('[data-dur]');
