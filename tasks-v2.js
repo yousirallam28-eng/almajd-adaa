@@ -52,6 +52,8 @@
   function shown(t) {
     if (t.status === 'done') return 'done';
     if (t.status === 'review') return 'review';
+    /* مهمة يومية متكررة: المتأخرة بعد 24 ساعة كاملة من الاعتماد */
+    if (t.dueAt && !isNaN(Date.parse(t.dueAt))) return Date.parse(t.dueAt) < Date.now() ? 'late' : (t.status === 'doing' ? 'doing' : 'new');
     if (t.due && day(t.due) && day(t.due) < localToday()) return 'late';
     return t.status === 'doing' ? 'doing' : 'new';
   }

@@ -117,7 +117,7 @@ async function loadAll(){
   /* المهام */
   TASKS = tasks.map(t => ({
     id: t.id, title: t.title, section: t.section || 'general', from: t.created_by, to: t.assignee_id,
-    created: (t.created_at || '').slice(0,10), due: t.due_date || '', status: t.state,
+    created: (t.created_at || '').slice(0,10), due: t.due_date || '', dueAt: t.due_at || null, status: t.state,
     desc: t.details || '', executor: t.executor || '', priority: t.priority,
     durationDays: t.duration_days || null, repeat: t.repeat_freq || 'none',
     log: ['اتبعتت ' + (t.created_at || '').slice(0,10)]
