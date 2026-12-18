@@ -75,7 +75,6 @@
       out.push(btn('data-tx-confirm', t.id, 'تأكيد الإنجاز', 'btn-primary'));
       out.push(btn('data-tx-reject', t.id, 'مش تمام', 'btn-ghost'));
     }
-    if (creator && st === 'done') out.push('<span class="tiny muted">معتمدة ✓</span>');
     return out.join('');
   }
 
