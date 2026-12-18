@@ -47,5 +47,4 @@ const TASK_STATE = {
   review:{label:'للمراجعة', cls:'doing'},
   green: {label:'معتمدة', cls:'done'}
 };
-const GOALS = [];          /* من جدول goals */
 const SHEIKHS = [];        /* من جدول sheikhs */

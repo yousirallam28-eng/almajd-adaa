@@ -28,19 +28,19 @@ pageSend = function (u, preselect) {
   return pageHead('إرسال مهمة', 'اختار المستلم — مسؤول قسم أو المدير. المهمة بتوصل للمستلم لوحده.')
   + `<div class="grid-2" style="align-items:start">
     <div class="card">
-      <div class="card-head"><h3>بيانات المهمة</h3><span class="hint">نسخة تجريبية</span></div>
+      <div class="card-head"><h3>بيانات المهمة</h3><span class="hint">الاسم والتفاصيل والموعد إجباريين</span></div>
       <div class="card-pad">
         <div class="form-grid">
           <div class="field full"><label>المستلم</label><select id="send-section">${opts}</select></div>
-          <div class="field full"><label>عنوان المهمة</label><input id="send-title" placeholder="مثال: تجهيز وجبة الفطور لأسبوع الامتحانات"></div>
-          <div class="field full"><label>التفاصيل</label><textarea id="send-details" placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
-          <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" value="2026-12-20"></div>
+          <div class="field full"><label>عنوان المهمة</label><input id="send-title" required placeholder="مثال: تجهيز وجبة الفطور لأسبوع الامتحانات"></div>
+          <div class="field full"><label>التفاصيل</label><textarea id="send-details" required placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
+          <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" required></div>
           <div class="field"><label>الأولوية</label><select id="send-priority"><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
           <div class="field full"><label>مدة التنفيذ <span class="hint">— مقترحة، وتقدر تغيّرها</span></label>
             <div class="chips" id="send-duration">${[[1,'يوم'],[2,'يومين'],[3,'٣ أيام'],[7,'أسبوع'],[14,'أسبوعين'],[28,'٤ أسابيع']].map(([d,l]) => `<button type="button" class="chip" data-dur="${d}">${l}</button>`).join('')}</div></div>
           <div class="field full"><label>التكرار</label>
-            <div class="chips" id="send-repeat">${[['none','بدون'],['daily','يومي'],['weekly','أسبوعي']].map(([k,l]) => `<button type="button" class="chip ${k === 'none' ? 'on' : ''}" data-rep="${k}">${l}</button>`).join('')}</div></div>
-          <div class="field full"><div class="tiny muted" id="send-suggest">اكتب عنوان المهمة وأنا أقترح المدة وعدد الأهداف.</div></div>
+            <div class="chips" id="send-repeat">${[['none','بدون'],['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']].map(([k,l]) => `<button type="button" class="chip ${k === 'none' ? 'on' : ''}" data-rep="${k}">${l}</button>`).join('')}</div></div>
+          <div class="field full"><div class="tiny muted" id="send-suggest">اكتب عنوان المهمة وأنا أقترح المدة.</div></div>
         </div>
         <div class="route-box" style="margin:6px 0 14px">
           <span class="av">${esc(initials(rcv.name))}</span>
@@ -268,9 +268,8 @@ function pageReportView(u, id) {
     }
     const sel = [...box.querySelectorAll('[data-dur]')].find(c => c.classList.contains('on'));
     const days = sel ? Number(sel.dataset.dur) : sug;
-    const goals = Math.max(1, Math.round(days / 7));
     const s = document.getElementById('send-suggest');
-    if (s) s.textContent = 'المدة المقترحة: ' + label(days) + ' · التقسيم المقترح: ' + goals + (goals === 1 ? ' هدف' : ' أهداف') + ' (هدف كل أسبوع تقريبًا)';
+    if (s) s.textContent = 'المدة المقترحة: ' + label(days);
   }
   document.addEventListener('click', e => {
     const d = e.target.closest('[data-dur]');

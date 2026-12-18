@@ -18,10 +18,11 @@ SECTIONS.general.head = null;
 const SECTION_ORDER = ['kitchen','cleaning','teachers','library'];
 
 const STATUS = {
-  new:   {label:'جديدة', cls:'new'},
-  doing: {label:'قيد التنفيذ', cls:'doing'},
-  done:  {label:'خلصت', cls:'done'},
-  late:  {label:'متأخرة', cls:'late'}
+  new:    {label:'جديدة', cls:'new'},
+  doing:  {label:'قيد التنفيذ', cls:'doing'},
+  review: {label:'تنتظر تأكيد الإنجاز', cls:'doing'},
+  done:   {label:'مكتملة ومعتمدة', cls:'done'},
+  late:   {label:'متأخرة', cls:'late'}
 };
 
 let TASKS = [];            /* من جدول tasks */

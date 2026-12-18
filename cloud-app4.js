@@ -91,7 +91,6 @@ async function loadAll(){
     sb.from('evaluations').select('*').order('eval_date', {ascending:false}),
     sb.from('warnings').select('*').order('opened_at', {ascending:false}),
     sb.from('directives').select('*').order('created_at', {ascending:false}),
-    sb.from('goals').select('*'),
     sb.from('sheikhs').select('*'),
     sb.from('books').select('*'),
     sb.from('lessons').select('*').order('ord'),
@@ -100,7 +99,7 @@ async function loadAll(){
   const res = await Promise.all(q);
   const bad = res.find(r => r.error);
   if (bad) { toastErr(bad.error); return; }
-  const [prof, tasks, reports, staff, evals, warns, dirs, goals, sheikhs, books, lessons, notifs] = res.map(r => r.data || []);
+  const [prof, tasks, reports, staff, evals, warns, dirs, sheikhs, books, lessons, notifs] = res.map(r => r.data || []);
 
   /* المستخدمون */
   clearObj(USERS);
@@ -146,9 +145,6 @@ async function loadAll(){
     cfg.warnings = warns.filter(w => w.section === k).map(w => ({date: w.opened_at, staff: nameOf(w.staff_id), reason: w.reason, state: w.status}));
     cfg.directives = dirs.filter(d => d.section === k).map(d => ({date: (d.created_at||'').slice(0,10), text: d.body, to: d.target || 'كل ' + cfg.unitPlural, state: d.status}));
   });
-
-  /* الأهداف */
-  setArr(GOALS, goals.map(g => ({title: g.title, due: g.due_date || '', state: g.state, section: g.section || 'أخرى'})));
 
   /* المكتبة */
   setArr(SHEIKHS, sheikhs.map(sh => {
@@ -314,15 +310,19 @@ document.addEventListener('click', async e => {
   if (kind === 'task') {
     const route = (document.getElementById('send-section') || {}).value || 'kitchen';
     const title = val('send-title');
-    if (!title) { showToast('اكتب عنوان المهمة الأول'); return; }
+    const details = val('send-details');
+    const dueVal = val('send-due');
+    if (!title) { showToast('اكتب اسم المهمة الأول'); return; }
+    if (!details) { showToast('اكتب تفاصيل المهمة'); return; }
+    if (!dueVal) { showToast('حدّد موعد التسليم'); return; }
     const a = assigneeFor(route);
     if (!a.id) { showToast('مفيش مستلم متسجل للقسم ده'); return; }
     btn.disabled = true;
     const durEl = document.querySelector('#send-duration .chip.on');
     const repEl = document.querySelector('#send-repeat .chip.on');
     const { error } = await sb.from('tasks').insert({
-      title, details: val('send-details'), section: a.section, assignee_id: a.id, created_by: ME.id,
-      due_date: val('send-due') || null, priority: val('send-priority') || 'عادية', state: 'new',
+      title, details: details, section: a.section, assignee_id: a.id, created_by: ME.id,
+      due_date: dueVal, priority: val('send-priority') || 'عادية', state: 'new',
       duration_days: durEl ? Number(durEl.dataset.dur) : null,
       repeat_freq: repEl ? repEl.dataset.rep : 'none'
     });
