@@ -1,14 +1,9 @@
-/* بيانات تجريبية — نسخة أولية للمعاينة فقط */
-const TODAY = '2026-12-17';
+/* بيانات أساسية — هيكل فاضي ومحايد.
+   ممنوع أي أسماء أو أدوار أو بيانات أشخاص هنا: كل البيانات الحقيقية بتيجي من قاعدة البيانات بعد الدخول.
+   الملف ده بس بيعرّف الأقسام والهياكل عشان أول رسم للصفحة ما يتكسرش. */
+const TODAY = new Date().toISOString().slice(0,10);
 
-const USERS = {
-  u1: {id:'u1', name:'يسري علام', role:'president', roleLabel:'الرئيس', initial:'ي'},
-  u2: {id:'u2', name:'أ. محمود عبد الرحمن', role:'manager', roleLabel:'المدير', initial:'م'},
-  u3: {id:'u3', name:'أ. سعيد الشريف', role:'head', section:'kitchen', roleLabel:'مسؤول المطبخ', initial:'س'},
-  u4: {id:'u4', name:'أ. كريم فؤاد', role:'head', section:'cleaning', roleLabel:'مسؤول النظافة', initial:'ك'},
-  u5: {id:'u5', name:'أ. هشام منصور', role:'head', section:'teachers', roleLabel:'مسؤول أداء المعلمين', initial:'ه'},
-  u6: {id:'u6', name:'الشيخ محمود عبد الله', role:'head', section:'library', roleLabel:'مسؤول مكتبة الشيوخ والكتب', initial:'ش'}
-};
+const USERS = {};          /* بتتملى من جدول profiles بعد الدخول */
 
 const SECTIONS = {
   kitchen:  {key:'kitchen',  name:'المطبخ', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M9 7c0-1.4 1-2 1-3.4"/><path d="M14 7c0-1.4 1-2 1-3.4"/></svg>', cls:'k', head:'u3'},
@@ -16,6 +11,10 @@ const SECTIONS = {
   teachers: {key:'teachers', name:'أداء المعلمين', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V2.8h5V4"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>', cls:'t', head:'u5'},
   library:  {key:'library',  name:'مكتبة الشيوخ والكتب', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M4 5h5v15H4z"/><path d="M9 5h5v15H9z"/><path d="M14 6l4-1 3 14-4 1z"/><path d="M3 20h18"/></svg>', cls:'l', head:'u6'}
 };
+
+SECTIONS.general = {key:'general', name:'إدارة عامة', icon:SECTIONS.kitchen.icon, cls:''};
+SECTIONS.general.head = null;
+
 const SECTION_ORDER = ['kitchen','cleaning','teachers','library'];
 
 const STATUS = {
@@ -25,50 +24,5 @@ const STATUS = {
   late:  {label:'متأخرة', cls:'late'}
 };
 
-let TASKS = [
-  {id:'t1', title:'تجهيز وجبة الفطور لأسبوع الامتحانات', section:'kitchen', from:'u1', to:'u3', created:'2026-12-15', due:'2026-12-18', status:'doing',
-   desc:'الامتحانات تبدأ السبت، عايزين فطور خفيف وسريع لـ ٤٢٠ طالب، وماء ومشروب دافي في القاعات.',
-   executor:'أم خالد — الشيف المسؤول', log:['اتبعتت من الرئيس ١٥ ديسمبر','مسؤول المطبخ بدأ التنفيذ ١٦ ديسمبر']},
-  {id:'t2', title:'جرد مخزن المطبخ قبل نهاية الشهر', section:'kitchen', from:'u1', to:'u3', created:'2026-12-12', due:'2026-12-20', status:'new',
-   desc:'جرد كامل للأصناف الجافة واللحوم، مع تقرير بالفروق وأسبابها.', executor:'', log:['اتبعتت من الرئيس ١٢ ديسمبر']},
-  {id:'t3', title:'تنظيف قاعة المكتبة وتجهيزها للامتحانات', section:'cleaning', from:'u1', to:'u4', created:'2026-12-14', due:'2026-12-17', status:'late',
-   desc:'القاعة متأخرة في خطة اليوم. عايزها جاهزة قبل بكرة الصبح، مع تصوير قبل وبعد.',
-   executor:'فريق أ — ٣ عمال', log:['اتبعتت من الرئيس ١٤ ديسمبر','المسؤول وزّعها على فريق أ ١٥ ديسمبر']},
-  {id:'t4', title:'متابعة غياب عمال النظافة يوم الجمعة', section:'cleaning', from:'u1', to:'u4', created:'2026-12-13', due:'2026-12-19', status:'doing',
-   desc:'في ٢ غياب يوم الجمعة اللي فات، عايز تقرير بالاسماء والسبب وخطة التغطية.', executor:'', log:['اتبعتت من الرئيس ١٣ ديسمبر']},
-  {id:'t5', title:'تقييم أداء معلمي خامسة أولاد لشهر ديسمبر', section:'teachers', from:'u1', to:'u5', created:'2026-12-10', due:'2026-12-22', status:'doing',
-   desc:'التقييم الشهري كامل، مع مقارنة بنوفمبر وملاحظات لكل معلم ضعيف.', executor:'', log:['اتبعتت من الرئيس ١٠ ديسمبر']},
-  {id:'t6', title:'مراجعة إنذارات المعلمين المفتوحة', section:'teachers', from:'u1', to:'u5', created:'2026-12-16', due:'2026-12-21', status:'new',
-   desc:'في إنذارين مفتوحين من أسبوعين. عايز موقفهم وإجراء واضح لكل واحد.', executor:'', log:['اتبعتت من الرئيس ١٦ ديسمبر']},
-  {id:'t7', title:'إدخال دروس كتاب الفقه المتبقية', section:'library', from:'u1', to:'u6', created:'2026-12-11', due:'2026-12-20', status:'doing',
-   desc:'٢٤ درس شرح هداية المتعبد السالك — فاضل ٦ دروس مش مدخلة بأسمائها.', executor:'', log:['اتبعتت من الرئيس ١١ ديسمبر']},
-  {id:'t8', title:'تقرير حضور الشيوخ لشهر ديسمبر', section:'library', from:'u1', to:'u6', created:'2026-12-08', due:'2026-12-15', status:'done',
-   desc:'حضور كل شيخ وكل حلقة، مع الأعذار.', executor:'', log:['اتبعتت من الرئيس ٨ ديسمبر','خلصت ١٥ ديسمبر']},
-  {id:'t9', title:'طلب شراء مستلزمات نظافة الشهر', section:'cleaning', from:'u1', to:'u4', created:'2026-12-16', due:'2026-12-23', status:'new',
-   desc:'صابون ومنظفات ومساحات — بالقائمة والكميات والأسعار من موردين اتنين.', executor:'', log:['اتبعتت من الرئيس ١٦ ديسمبر']}
-];
-
-/* ===== تعديلات نموذج الأدوار (١٧ ديسمبر) ===== */
-SECTIONS.general = {key:'general', name:'إدارة عامة', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10l7-5 7 5v10"/><path d="M9 20v-6h6v6"/></svg>', cls:''};
-SECTIONS.general.head = 'u2';
-
-/* مهمة من المدير لمسؤول قسم، ومهمة من الرئيس للمدير */
-TASKS.push(
-  {id:'t10', title:'مراجعة فاتورة مورد الخضار', section:'kitchen', from:'u2', to:'u3', created:'2026-12-16', due:'2026-12-19', status:'doing',
-   desc:'الفاتورة أعلى من الشهر اللي فات بـ ١٨٪. راجع الكميات والأسعار وابعتلي ملاحظاتك.',
-   executor:'', log:['اتبعتت من المدير ١٦ ديسمبر']},
-  {id:'t11', title:'تجهيز خطة الامتحانات النهائية', section:'general', from:'u1', to:'u2', created:'2026-12-15', due:'2026-12-22', status:'doing',
-   desc:'جدول الامتحانات، توزيع القاعات، وتغطية العمال والوجبات. عايز الخطة كاملة قبل ٢٢.',
-   executor:'', log:['اتبعتت من الرئيس ١٥ ديسمبر']}
-);
-
-const REPORTS = [
-  {id:'r1', title:'تقرير المطبخ — ديسمبر ٢٠٢٦', sections:['kitchen'], from:'u2', to:'u1',
-   created:'2026-12-16', period:'ديسمبر ٢٠٢٦', status:'مرسل',
-   note:'المخزون ناقص في ٣ أصناف أساسية (أرز، زيت، ألبان). طلب الشراء PR-118 مستني موافقة من ١٤ ديسمبر، ولو اتأخر أكتر من كده الفطور هيقع. تكلفة الأسبوع ١٢٬٤٥٠ ج، أعلى ٦٪ من الأسبوع اللي فات بسبب ارتفاع سعر الفراخ.',
-   file:'تقرير-المطبخ-ديسمبر-2026.xlsx'},
-  {id:'r2', title:'تقرير النظافة وأداء المعلمين — نوفمبر وديسمبر', sections:['cleaning','teachers'], from:'u2', to:'u1',
-   created:'2026-12-14', period:'نوفمبر – ديسمبر ٢٠٢٦', status:'مقروء',
-   note:'النظافة: نسبة الإنجاز ٨٦٪، ومنطقتين متأخرتين (المكتبة والساحات) بسبب غياب عاملين يوم الجمعة. أداء المعلمين: المتوسط ٨٫٤ من ١٠، وفيه معلمين اتنين تحت ٧ محتاجين خطة تحسين قبل نهاية الشهر.',
-   file:'تقرير-النظافة-والمعلمين.xlsx'}
-];
+let TASKS = [];            /* من جدول tasks */
+const REPORTS = [];        /* من جدول reports */

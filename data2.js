@@ -1,4 +1,5 @@
-/* بيانات الأقسام التشغيلية — منقولة من برامج أداء (المطبخ / المعلمين / النظافة) */
+/* هياكل الأقسام التشغيلية — معايير ومسمّيات بس، من غير أي أسماء أو تقييمات.
+   كل بيانات العاملين والتقييمات والإنذارات بتيجي من قاعدة البيانات. */
 
 const CRIT = {
   teachers: [
@@ -30,120 +31,21 @@ const CRIT = {
   ]
 };
 
+
 const OPS = {
-  teachers: {
-    key:'teachers', title:'أداء المعلمين', unit:'المعلم', unitPlural:'المعلمون', icon:'📋',
-    staff: [
-      {id:'s1', name:'الشيخ أحمد سيد', spec:'خامسة أولاد', avg:9.4, evals:12, warn:0},
-      {id:'s2', name:'الشيخ عبد الرحمن حسن', spec:'رابعة بنات', avg:9.1, evals:12, warn:0},
-      {id:'s3', name:'الشيخ محمود عبد الله', spec:'ثانية أولاد', avg:8.9, evals:10, warn:0},
-      {id:'s4', name:'الشيخ هشام منصور', spec:'ثالثة بنات', avg:8.3, evals:11, warn:0},
-      {id:'s5', name:'الشيخ طه إبراهيم', spec:'أولى شرعي', avg:6.8, evals:9, warn:1},
-      {id:'s6', name:'الشيخ كريم مصطفى', spec:'ثالثة بنات', avg:6.2, evals:8, warn:1}
-    ],
-    evals: [
-      {date:'2026-12-17', staff:'الشيخ أحمد سيد', avg:9.6, note:'حلقة منظمة وتسميع كامل'},
-      {date:'2026-12-17', staff:'الشيخ محمود عبد الله', avg:8.9, note:''},
-      {date:'2026-12-17', staff:'الشيخ كريم مصطفى', avg:6.1, note:'تأخر عن الحلقة ١٥ دقيقة'},
-      {date:'2026-12-16', staff:'الشيخ عبد الرحمن حسن', avg:9.1, note:''},
-      {date:'2026-12-16', staff:'الشيخ طه إبراهيم', avg:6.7, note:'نقص في متابعة الماضي'},
-      {date:'2026-12-16', staff:'الشيخ هشام منصور', avg:8.4, note:''}
-    ],
-    warnings: [
-      {date:'2026-12-15', staff:'الشيخ كريم مصطفى', reason:'تكرار التأخر عن بداية الحلقة', state:'مفتوح'},
-      {date:'2026-12-10', staff:'الشيخ طه إبراهيم', reason:'عدم تسليم تقرير الماضي لمدة أسبوع', state:'قيد المراجعة'}
-    ],
-    directives: [
-      {date:'2026-12-16', text:'تسليم تقارير الماضي قبل نهاية اليوم الدراسي', to:'كل المعلمين', state:'قيد التنفيذ'},
-      {date:'2026-12-12', text:'متابعة الطلاب الضعاف في التلاوة أسبوعيًا', to:'معلمو خامسة', state:'مكتمل'}
-    ]
-  },
-  kitchen: {
-    key:'kitchen', title:'المطبخ', unit:'العامل', unitPlural:'العاملون', icon:'🍲',
-    staff: [
-      {id:'k1', name:'أم خالد', spec:'الشيف المسؤول', avg:9.2, evals:12, warn:0},
-      {id:'k2', name:'أم يوسف', spec:'مساعد مطبخ', avg:8.7, evals:12, warn:0},
-      {id:'k3', name:'محمود سيد', spec:'تجهيز وخضار', avg:8.1, evals:11, warn:0},
-      {id:'k4', name:'أم مريم', spec:'مخبوزات', avg:8.4, evals:10, warn:0},
-      {id:'k5', name:'حسن عبد الله', spec:'غسيل أدوات', avg:6.9, evals:9, warn:1},
-      {id:'k6', name:'سيد إبراهيم', spec:'مخزن واستلام', avg:6.4, evals:8, warn:1}
-    ],
-    evals: [
-      {date:'2026-12-17', staff:'أم خالد', avg:9.4, note:'الفطور خرج في الوقت'},
-      {date:'2026-12-17', staff:'أم يوسف', avg:8.8, note:''},
-      {date:'2026-12-17', staff:'سيد إبراهيم', avg:6.2, note:'جرد المخزن متأخر يومين'},
-      {date:'2026-12-16', staff:'محمود سيد', avg:8.2, note:''},
-      {date:'2026-12-16', staff:'حسن عبد الله', avg:6.8, note:'أدوات مش مغسولة كويس'},
-      {date:'2026-12-16', staff:'أم مريم', avg:8.5, note:''}
-    ],
-    warnings: [
-      {date:'2026-12-16', staff:'سيد إبراهيم', reason:'تأخر الجرد الشهري للمخزن', state:'مفتوح'},
-      {date:'2026-12-11', staff:'حسن عبد الله', reason:'تكرار شكوى عن نظافة الأدوات', state:'قيد المراجعة'}
-    ],
-    directives: [
-      {date:'2026-12-16', text:'تسليم قائمة احتياجات المخزن كل خميس', to:'مسؤول المخزن', state:'قيد التنفيذ'},
-      {date:'2026-12-13', text:'تقليل الهدر في تجهيز الخضار', to:'فريق التجهيز', state:'مكتمل'}
-    ]
-  },
-  cleaning: {
-    key:'cleaning', title:'النظافة', unit:'العامل', unitPlural:'العاملون', icon:'🧹',
-    staff: [
-      {id:'c1', name:'أم أحمد', spec:'الدور الأول', avg:9.1, evals:12, warn:0},
-      {id:'c2', name:'فاطمة علي', spec:'الدور الثاني', avg:8.8, evals:12, warn:0},
-      {id:'c3', name:'مصطفى كامل', spec:'الساحات والملعب', avg:8.0, evals:11, warn:0},
-      {id:'c4', name:'هدى سيد', spec:'دورات المياه', avg:8.6, evals:12, warn:0},
-      {id:'c5', name:'رمضان فؤاد', spec:'القاعات والمكتبة', avg:6.6, evals:9, warn:1},
-      {id:'c6', name:'نادية حسن', spec:'المطبخ والمخزن', avg:7.2, evals:10, warn:0}
-    ],
-    evals: [
-      {date:'2026-12-17', staff:'أم أحمد', avg:9.3, note:''},
-      {date:'2026-12-17', staff:'هدى سيد', avg:9.0, note:''},
-      {date:'2026-12-17', staff:'رمضان فؤاد', avg:6.4, note:'قاعة المكتبة متأخرة'},
-      {date:'2026-12-16', staff:'فاطمة علي', avg:8.9, note:''},
-      {date:'2026-12-16', staff:'مصطفى كامل', avg:8.1, note:''},
-      {date:'2026-12-16', staff:'نادية حسن', avg:7.4, note:''}
-    ],
-    warnings: [
-      {date:'2026-12-17', staff:'رمضان فؤاد', reason:'تأخر تنظيف قاعة المكتبة', state:'مفتوح'},
-      {date:'2026-12-09', staff:'رمضان فؤاد', reason:'تكرار ترك أدوات في الممر', state:'قيد المراجعة'}
-    ],
-    directives: [
-      {date:'2026-12-17', text:'تصوير قبل وبعد لكل منطقة في نهاية اليوم', to:'كل العمال', state:'قيد التنفيذ'},
-      {date:'2026-12-12', text:'تغطية غياب عمال الجمعة بالتناوب', to:'فرق أ و ب', state:'مكتمل'}
-    ]
-  }
+  teachers: {key:'teachers', title:'أداء المعلمين', unit:'المعلم', unitPlural:'المعلمون', icon:'📋',
+    staff: [], evals: [], warnings: [], directives: []},
+  kitchen:  {key:'kitchen',  title:'المطبخ', unit:'العامل', unitPlural:'العاملون', icon:'🍲',
+    staff: [], evals: [], warnings: [], directives: []},
+  cleaning: {key:'cleaning', title:'النظافة', unit:'العامل', unitPlural:'العاملون', icon:'🧹',
+    staff: [], evals: [], warnings: [], directives: []}
 };
 
-/* مهامي — من برنامج مهامي */
 const MY_SECTIONS = ['المطبخ','النظافة','المعلمين','المكتبة','الماليات','أخرى'];
 const TASK_STATE = {
   red:   {label:'لم تُنجز', cls:'late'},
   review:{label:'للمراجعة', cls:'doing'},
   green: {label:'معتمدة', cls:'done'}
 };
-const GOALS = [
-  {title:'تسليم تقارير نوفمبر لكل الأقسام', due:'2026-12-05', state:'green', section:'الماليات'},
-  {title:'جرد مخزن المطبخ الشهري', due:'2026-12-20', state:'review', section:'المطبخ'},
-  {title:'خطة النظافة لأسبوع الامتحانات', due:'2026-12-18', state:'red', section:'النظافة'},
-  {title:'أرشفة دروس المكتبة الناقصة', due:'2026-12-25', state:'red', section:'المكتبة'}
-];
-
-/* المكتبة — من برنامج الشيوخ والكتب */
-const SHEIKHS = [
-  {name:'الشيخ محمود عبد الله', subject:'الفقه', books:[
-    {title:'شرح هداية المتعبد السالك', lessons:24, done:18},
-    {title:'متن أبي شجاع', lessons:16, done:11},
-    {title:'الملخص الفقهي', lessons:8, done:5}
-  ]},
-  {name:'الشيخ هداية', subject:'العبادات', books:[
-    {title:'شرح هداية المتعبد السالك — الجزء الثاني', lessons:18, done:9}
-  ]},
-  {name:'الشيخ أحمد سيد', subject:'التفسير', books:[
-    {title:'تفسير جزء عم', lessons:22, done:8},
-    {title:'أصول التفسير', lessons:8, done:4}
-  ]},
-  {name:'الشيخ عبد الرحمن حسن', subject:'الحديث', books:[
-    {title:'الأربعون النووية', lessons:14, done:12},
-    {title:'رياض الصالحين (مختار)', lessons:12, done:9}
-  ]}
-];
+const GOALS = [];          /* من جدول goals */
+const SHEIKHS = [];        /* من جدول sheikhs */
