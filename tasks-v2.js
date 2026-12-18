@@ -82,10 +82,14 @@
   function card(t, u, opts) {
     var st = shown(t);
     var o = opts || {};
+    var acts = actions(t, u);
     return '<div class="task-item" data-tcard="' + t.id + '" style="align-items:flex-start;flex-wrap:wrap">'
       + '<span class="box ' + (st === 'done' ? 'done' : '') + '">' + (st === 'done' ? '✓' : '') + '</span>'
-      + '<div class="body" style="min-width:0">'
-      +   '<div class="task-title">' + esc(t.title) + '</div>'
+      + '<div class="body" style="min-width:0;flex:1">'
+      +   '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">'
+      +     '<div class="task-title" style="flex:1;min-width:0">' + esc(t.title) + '</div>'
+      +     chip(st)
+      +   '</div>'
       +   (t.desc ? '<div class="task-meta"><span>' + esc(t.desc) + '</span></div>' : '')
       +   meta(t)
       +   '<div class="task-meta">'
@@ -93,9 +97,7 @@
       +     (o.hideTo ? '' : '<span>إلى ' + esc(nameOf(t.to)) + '</span>')
       +     '<span>اتبعتت ' + esc(day(t.created) || '—') + '</span>'
       +   '</div>'
-      + '</div>'
-      + '<div class="side" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">'
-      +   chip(st) + actions(t, u)
+      +   (acts ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' + acts + '</div>' : '')
       + '</div>'
     + '</div>';
   }
