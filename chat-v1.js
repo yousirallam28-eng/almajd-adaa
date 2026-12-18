@@ -119,10 +119,30 @@
 
   async function signOne(path){
     if (CH.urls[path]) return CH.urls[path];
+    CH.bad = CH.bad || {};
     const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 21600);
-    if (error || !data) return null;
+    if (error || !data) { CH.bad[path] = true; return null; }
+    delete CH.bad[path];
     CH.urls[path] = data.signedUrl;
     return data.signedUrl;
+  }
+
+  /* رابط موقّع انتهت صلاحيته (٦ ساعات) → نجدده مرة واحدة */
+  async function resign(path){
+    if (!path) return null;
+    delete CH.urls[path];
+    return await signOne(path);
+  }
+
+  function imgFailHTML(path){
+    return `<div class="ch-img fail" data-retry="${esc2(path)}">مش قادر أحمّل الصورة<span>اضغط للمحاولة تاني</span></div>`;
+  }
+  function voiceFail(bub){
+    if (!bub) return;
+    bub.classList.add('failed');
+    const d = bub.querySelector('[data-dur]');
+    if (d) d.textContent = '!';
+    toast('التسجيل مش متاح دلوقتي — اضغط تاني');
   }
 
   async function markRead(thread){
@@ -339,7 +359,8 @@
         <div class="ch-bub ch-photo ${mine ? 'out' : 'in'}">
           ${showName ? `<div class="ch-who">${esc2(who.name || '')}</div>` : ''}
           ${url ? `<img src="${esc2(url)}" alt="صورة" class="ch-img" data-img="${esc2(m.media_path)}" loading="lazy">`
-                : `<div class="ch-img ph">جاري تحميل الصورة…</div>`}
+                : (CH.bad && CH.bad[m.media_path] ? imgFailHTML(m.media_path)
+                : `<div class="ch-img ph">جاري تحميل الصورة…</div>`)}
           ${meta}
         </div></div>`;
     }
@@ -349,7 +370,7 @@
         return `<i style="height:${h}px"></i>`;
       }).join('');
       return `<div class="ch-row ${mine ? 'me' : 'them'}">
-        <div class="ch-bub ch-voice ${mine ? 'out' : 'in'}" data-voice="${esc2(m.id)}" data-src="${esc2(CH.urls[m.media_path] || '')}" data-len="${m.duration_ms || 0}">
+        <div class="ch-bub ch-voice ${mine ? 'out' : 'in'}" data-voice="${esc2(m.id)}" data-path="${esc2(m.media_path || '')}" data-src="${esc2(CH.urls[m.media_path] || '')}" data-len="${m.duration_ms || 0}">
           ${showName ? `<div class="ch-who">${esc2(who.name || '')}</div>` : ''}
           <div class="ch-vrow">
             <button class="ch-play" data-play="${esc2(m.id)}" aria-label="تشغيل">
@@ -777,11 +798,20 @@
     });
   }
 
-  function togglePlay(id){
+  function togglePlay(id, retried){
     const bub = document.querySelector('[data-voice="' + id + '"]');
     if (!bub) return;
     const src = bub.getAttribute('data-src');
-    if (!src) { toast('الصوت لسه بيتحمّل'); return; }
+    if (!src) {
+      if (retried) { voiceFail(bub); return; }
+      resign(bub.getAttribute('data-path')).then(url => {
+        if (!url) { voiceFail(bub); return; }
+        bub.setAttribute('data-src', url);
+        bub.classList.remove('failed');
+        togglePlay(id, true);
+      });
+      return;
+    }
     if (CH.playing && CH.playing.id === id) {
       CH.playing.audio.pause();
       CH.playing = null;
@@ -806,7 +836,25 @@
       CH.playing = null;
       paintPlayState();
     });
-    audio.play().catch(() => { toast('مش قادر يشغل الصوت'); CH.playing = null; paintPlayState(); });
+    const onErr = () => {
+      try { audio.pause(); } catch(e){}
+      CH.playing = null; paintPlayState();
+      if (retried) { voiceFail(bub); return; }
+      if (bub.dataset.recovering === '1') return;
+      bub.dataset.recovering = '1';
+      resign(bub.getAttribute('data-path')).then(url => {
+        delete bub.dataset.recovering;
+        if (!url) { voiceFail(bub); return; }
+        bub.setAttribute('data-src', url);
+        bub.classList.remove('failed');
+        togglePlay(id, true);
+      });
+    };
+    audio.addEventListener('error', onErr);
+    audio.play().catch(err => {
+      if (err && err.name === 'NotAllowedError') { CH.playing = null; paintPlayState(); toast('اضغط على زرار التشغيل تاني'); return; }
+      onErr();
+    });
     paintPlayState();
   }
 
@@ -822,7 +870,29 @@
   }
 
   /* ---------- الأحداث ---------- */
+  /* صورة الرابط بتاعها انتهى أو فشلت → نجدد مرة، وبعدها بلوك واضح */
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('ch-img')) return;
+    const path = img.getAttribute('data-img');
+    if (!path) return;
+    if (img.dataset.retry === '1') { if (img.isConnected) img.outerHTML = imgFailHTML(path); return; }
+    img.dataset.retry = '1';
+    resign(path).then(url => {
+      if (url && img.isConnected) { img.src = url; return; }
+      if (img.isConnected) img.outerHTML = imgFailHTML(path);
+    });
+  }, true);
+
   document.addEventListener('click', e => {
+    const rt = e.target.closest('[data-retry]');
+    if (rt) {
+      e.preventDefault();
+      const path = rt.getAttribute('data-retry');
+      rt.outerHTML = `<div class="ch-img ph">بجدد الرابط…</div>`;
+      resign(path).then(url => { if (!url) toast('مش قادر أجيب الصورة'); paint(); });
+      return;
+    }
     const th = e.target.closest('[data-thread]');
     if (th) { e.preventDefault(); openThread(th.getAttribute('data-thread')); return; }
     const back = e.target.closest('[data-chat-back]');
