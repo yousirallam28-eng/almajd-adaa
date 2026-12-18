@@ -726,7 +726,7 @@ input[type=file]::file-selector-button{
   .auth-values{gap:4px;margin-top:4px}
   .auth-value{font-size:10.5px}
   .auth-value i{width:17px;height:17px;font-size:9px}
-  .auth-panel{padding:16px 12px calc(10px + env(safe-area-inset-bottom));justify-content:flex-start}
+  .auth-panel{padding:22px 12px calc(10px + env(safe-area-inset-bottom));justify-content:flex-start}
   .auth-box{padding:16px 14px 14px}
   .auth-box h2{font-size:17px}
   .auth-box .sub{margin-bottom:10px}
