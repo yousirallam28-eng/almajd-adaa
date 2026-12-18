@@ -111,81 +111,125 @@
     });
   }
 
-  /* ---------- الزر الصغير ---------- */
-  var pill = null;
-  function makePill(text, onClick) {
-    if (pill) pill.remove();
-    pill = document.createElement('button');
-    pill.id = 'pushPill';
-    pill.textContent = text;
-    pill.style.cssText = 'position:fixed;z-index:120;bottom:calc(14px + env(safe-area-inset-bottom));' +
-      'left:50%;transform:translateX(-50%);background:#0a4a2c;color:#fff;border:1px solid rgba(201,162,74,.55);' +
-      'border-radius:22px;padding:9px 16px;font:600 12.5px/1.2 "IBM Plex Sans Arabic",system-ui,sans-serif;' +
-      'box-shadow:0 10px 26px -12px rgba(3,33,22,.7);cursor:pointer;max-width:88vw';
-    pill.addEventListener('click', function () { onClick(); });
-    document.body.appendChild(pill);
-    return pill;
-  }
   function toast(t) {
     var d = document.createElement('div');
     d.textContent = t;
-    d.style.cssText = 'position:fixed;z-index:121;bottom:calc(64px + env(safe-area-inset-bottom));left:50%;' +
+    d.style.cssText = 'position:fixed;z-index:121;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;' +
       'transform:translateX(-50%);background:#14261d;color:#fff;border-radius:12px;padding:8px 14px;' +
       'font:500 12px/1.4 "IBM Plex Sans Arabic",system-ui,sans-serif;max-width:88vw;text-align:center';
     document.body.appendChild(d);
     setTimeout(function () { d.remove(); }, 4200);
   }
 
-  function showState(state) {
-    if (state === 'inapp') {
-      makePill('🔔 الإشعارات: افتح البرنامج من Chrome', function () {
-        toast('أنت فاتح البرنامج جوه تطبيق تاني. افتحه من متصفح Chrome (أو Safari) عشان الإشعارات تشتغل.');
-      });
-    } else if (state === 'unsupported') {
-      makePill('🔕 الإشعارات مش متاحة في المتصفح ده', function () {
-        toast('المتصفح ده مابيدعمش الإشعارات. افتح البرنامج من Chrome أو Safari.');
-      });
-    } else if (state === 'denied') {
-      makePill('🔕 الإشعارات مقفولة من المتصفح', function () {
-        toast('فعّل الإشعارات للموقع من إعدادات المتصفح (أيقونة القفل جنب العنوان) وبعدين افتح البرنامج تاني.');
-      });
-    } else if (state === 'on') {
-      makePill('✅ الإشعارات شغالة — اضغط للإيقاف', function () {
-        unsubscribe().then(function () { toast('اتوقفت الإشعارات على الجهاز ده'); refreshPill(); });
-      });
-    } else if (state === 'ios') {
-      makePill('🔔 عايز إشعارات على الموبايل؟ اضغط هنا', function () {
-        if (window.INSTALL && typeof INSTALL.iosSheet === 'function') { try { INSTALL.iosSheet(); return; } catch (e) {} }
-        toast('من سفاري: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتح التطبيق من الأيقونة وشغّل الإشعارات');
-      });
-    } else {
-      makePill('🔔 شغّل إشعارات الموبايل', function () {
-        subscribe().then(function (r) {
-          if (r.ok) { toast('تمام، هتوصلك الإشعارات حتى لو التطبيق قافل'); refreshPill(); }
-          else if (r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
-          else if (r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح — فعّلها من إعدادات الموقع');
-          else toast('مش قادر أشغّل الإشعارات دلوقتي — جرّب تاني بعد شوية');
-          refreshPill();
-        });
-      });
-    }
+  function stateLabel(state) {
+    if (state === 'inapp') return {label: 'افتح البرنامج من متصفح Chrome', cls: 'warn'};
+    if (state === 'unsupported') return {label: 'الإشعارات مش متاحة على الجهاز ده', cls: 'warn'};
+    if (state === 'ios') return {label: 'محتاج تضيف التطبيق للشاشة الرئيسية على iPhone', cls: 'warn'};
+    if (state === 'denied') return {label: 'مقفولة من المتصفح', cls: 'off'};
+    if (state === 'on') return {label: 'شغالة', cls: 'on'};
+    return {label: 'مقفولة', cls: 'off'};
   }
 
-  var lastState = null;
-  function refreshPill() {
-    if (!currentUser()) return;
-    if (inAppBrowser()) { if (lastState !== 'inapp') { lastState = 'inapp'; showState('inapp'); } return; }
-    if (!supported()) { if (lastState !== 'unsupported') { lastState = 'unsupported'; showState('unsupported'); } return; }
-    if (isIOS() && !standalone()) { if (lastState !== 'ios') { lastState = 'ios'; showState('ios'); } return; }
-    var perm = Notification.permission;
-    if (perm === 'denied') { if (lastState !== 'denied') { lastState = 'denied'; showState('denied'); } return; }
-    currentSub().then(function (sub) {
-      var st = sub ? 'on' : 'off';
-      if (lastState === st) return;
-      lastState = st;
-      showState(st);
+  function currentState() {
+    if (inAppBrowser()) return Promise.resolve('inapp');
+    if (!supported()) return Promise.resolve('unsupported');
+    if (isIOS() && !standalone()) return Promise.resolve('ios');
+    if (Notification.permission === 'denied') return Promise.resolve('denied');
+    return currentSub().then(function (sub) { return sub ? 'on' : 'off'; });
+  }
+
+  function fmtDate(iso) {
+    try {
+      var d = new Date(iso);
+      return d.toLocaleDateString('ar-EG', {day: 'numeric', month: 'short'}) + ' ' +
+        d.toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'});
+    } catch (e) { return ''; }
+  }
+
+  function renderSettings(el) {
+    if (!el) return;
+    var u = currentUser();
+    if (!u) { el.innerHTML = '<div class="tiny muted">سجّل الدخول الأول.</div>'; return; }
+    currentState().then(function (state) {
+      var info = stateLabel(state);
+      var isOn = state === 'on';
+      var disabled = (state === 'unsupported' || state === 'inapp' || state === 'ios');
+      var devicesP = sb.from('push_subscriptions').select('id,endpoint,device,created_at,disabled_at')
+        .eq('user_id', u.id).is('disabled_at', null).order('created_at', {ascending: false});
+      Promise.resolve(devicesP).then(function (res) {
+        var rows = (res && res.data) || [];
+        currentSub().then(function (sub) {
+          var myEp = sub ? sub.endpoint : null;
+          var list = rows.length
+            ? rows.map(function (r) {
+                var mine = myEp && r.endpoint === myEp;
+                return '<div class="kv" style="align-items:center;gap:8px">' +
+                  '<span>' + (r.device || 'جهاز') + (mine ? ' <b class="tiny" style="color:#0a4a2c">(الجهاز ده)</b>' : '') +
+                  '<br><span class="tiny muted">' + fmtDate(r.created_at) + '</span></span>' +
+                  (mine ? '' : '<button class="btn btn-ghost btn-sm" data-push-del="' + r.id + '">إيقاف</button>') +
+                  '</div>';
+              }).join('')
+            : '<div class="tiny muted">مفيش أجهزة مسجلة لسه.</div>';
+
+        el.innerHTML =
+          '<div class="kv"><span class="muted">الإشعارات</span><b id="pushStateTxt" class="push-state ' + info.cls + '">' + info.label + '</b></div>' +
+          '<div class="tiny muted" id="pushHint" style="margin:6px 0 10px">' + hintFor(state) + '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+            '<button class="btn ' + (isOn ? 'btn-ghost' : 'btn-primary') + ' btn-sm" id="pushToggle"' + (disabled ? ' disabled' : '') + '>' +
+              (isOn ? 'إيقاف الإشعارات على الجهاز ده' : 'تشغيل الإشعارات') + '</button>' +
+          '</div>' +
+          '<div class="tiny muted" style="margin-bottom:6px">الأجهزة المسجلة (' + rows.length + ')</div>' +
+          '<div id="pushDevices">' + list + '</div>';
+        });
+      });
     });
   }
+
+  function hintFor(state) {
+    if (state === 'inapp') return 'أنت فاتح البرنامج جوه تطبيق تاني (فيسبوك/انستجرام…). افتحه من Chrome أو Safari عشان الإشعارات تشتغل.';
+    if (state === 'unsupported') return 'المتصفح ده مابيدعمش الإشعارات. جرّب Chrome على أندرويد أو Safari على iPhone (iOS 16.4+).';
+    if (state === 'ios') return 'على iPhone لازم تضيف البرنامج للشاشة الرئيسية الأول: زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتحه من الأيقونة.';
+    if (state === 'denied') return 'الإشعارات مرفوضة من إعدادات المتصفح. اضغط أيقونة القفل جنب عنوان الموقع ← الإشعارات ← السماح، وبعدها افتح البرنامج تاني.';
+    if (state === 'on') return 'هتوصلك إشعارات الرسايل والتقارير والمهام على الجهاز ده حتى لو البرنامج قافل.';
+    return 'شغّلها عشان توصلك الرسايل والتقارير والمهام على الموبايل حتى لو البرنامج قافل.';
+  }
+
+  function bindSettings(el) {
+    if (!el || el.__pushBound) return;
+    el.__pushBound = true;
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('#pushToggle');
+      if (t) {
+        t.disabled = true;
+        currentState().then(function (state) {
+          var p = state === 'on' ? unsubscribe() : subscribe();
+          p.then(function (r) {
+            if (!r.ok && r.reason === 'denied') toast('الإشعارات مرفوضة من إعدادات المتصفح');
+            else if (!r.ok && r.reason === 'ios-install') toast('لازم تضيف التطبيق للشاشة الرئيسية الأول');
+            else if (!r.ok) toast('مش قادر أعدّل الإشعارات دلوقتي — جرّب تاني');
+            else toast(state === 'on' ? 'اتوقفت الإشعارات على الجهاز ده' : 'تمام، الإشعارات شغالة');
+            renderSettings(el);
+          });
+        });
+        return;
+      }
+      var del = e.target.closest('[data-push-del]');
+      if (del) {
+        del.disabled = true;
+        sb.from('push_subscriptions').update({disabled_at: new Date().toISOString()}).eq('id', del.getAttribute('data-push-del'))
+          .then(function () { toast('اتوقف الجهاز ده'); renderSettings(el); }, function () { toast('مش قادر أوقف الجهاز ده'); });
+      }
+    });
+  }
+
+  function mountSettings() {
+    var el = document.getElementById('pushSettings');
+    if (!el || !currentUser()) return;
+    bindSettings(el);
+    renderSettings(el);
+  }
+
+  function refreshPill() { mountSettings(); }
 
   /* لو المتصفح سامح بالإشعارات من قبل، بنحاول نشترك من غير ما نزعج المستخدم */
   function silentSubscribe() {
@@ -254,13 +298,17 @@
     }, 1000);
 
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && currentUser()) { flushPending(); refreshPill(); }
+      if (document.visibilityState === 'visible' && currentUser()) { flushPending(); mountSettings(); }
     });
-    window.addEventListener('hashchange', function () { if (currentUser()) refreshPill(); });
-    setInterval(function () { if (currentUser()) { flushPending(); refreshPill(); } }, 20000);
+    window.addEventListener('hashchange', function () { if (currentUser()) mountSettings(); });
+    setInterval(function () {
+      if (!currentUser()) return;
+      flushPending();
+      if (document.getElementById('pushSettings')) mountSettings();
+    }, 4000);
   }
 
-  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, refresh: refreshPill, status: function () {
+  window.PUSH = {subscribe: subscribe, unsubscribe: unsubscribe, mount: mountSettings, refresh: mountSettings, status: function () {
     return currentSub().then(function (s) { return {supported: supported(), permission: (window.Notification || {}).permission, subscribed: !!s}; });
   }};
 

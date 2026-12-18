@@ -35,6 +35,8 @@
             ${u.section ? `<div class="kv"><span class="muted">القسم</span><b>${esc((SECTIONS[u.section] || {}).name || '')}</b></div>` : ''}
             <button class="btn btn-ghost btn-sm" style="margin-top:10px" id="st-logout">تسجيل الخروج</button>
           </div></div>
+        <div class="card" style="margin-top:14px"><div class="card-head"><h3>الإشعارات على الموبايل</h3><span class="hint">Web Push</span></div>
+          <div class="card-pad" id="pushSettings"><div class="tiny muted">جاري التحميل…</div></div></div>
         <div class="card" style="margin-top:14px"><div class="card-head"><h3>نسخة احتياطية</h3></div>
           <div class="card-pad">
             <div class="tiny muted" style="margin-bottom:10px">ملف JSON فيه المهام وأهدافها وبيانات الأقسام اللي انت مسؤول عنها.</div>
@@ -100,5 +102,6 @@
   window.render = function(){
     r0();
     try { if (typeof currentUser !== 'undefined' && currentUser) injectGear(); } catch(e) {}
+    try { if (window.PUSH && window.PUSH.mount) setTimeout(window.PUSH.mount, 60); } catch(e) {}
   };
 })();
