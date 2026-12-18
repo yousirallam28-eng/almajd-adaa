@@ -213,6 +213,20 @@
       });
     } catch(e){}
   }
+  /* أي تبديل تاب داخل القسم: المحتوى الجديد يبدأ من أوله */
+  document.addEventListener('click', e => {
+    const tab = e.target.closest('[data-tab]');
+    if (!tab) return;
+    const toTop = () => {
+      window.scrollTo({top: 0, left: 0, behavior: 'auto'});
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    toTop();
+    setTimeout(toTop, 0);
+    requestAnimationFrame(toTop);
+  }, true);
+
   document.addEventListener('pointerdown', unlockAudio, true);
   document.addEventListener('keydown', unlockAudio, true);
   document.addEventListener('touchstart', unlockAudio, true);
@@ -361,6 +375,7 @@
   function messagesHTML(thread){
     const rows = CH.msgs[thread] || [];
     if (!rows.length) {
+      if (!CH.loaded) return `<div class="ch-empty"></div>`;
       return `<div class="ch-empty"><div class="ch-empty-ico">${ICON_CHAT}</div>
         <div class="ch-empty-t">مفيش رسائل لسه</div>
         <div class="ch-empty-s">ابدأ المحادثة — نص أو صورة أو رسالة صوتية.</div></div>`;
@@ -493,7 +508,14 @@
   function mount(){
     const root = document.getElementById('chatRoot');
     if (!root || !me()) return;
+    const prevMode = CH._mode, prevOpen = CH._open;
     root.innerHTML = rootHTML();
+    const mode = CH.open ? 'conv' : 'list';
+    if (prevMode && (prevMode !== mode || prevOpen !== CH.open)) {
+      const first = root.firstElementChild;
+      if (first) first.classList.add(mode === 'conv' ? 'ch-in-fwd' : 'ch-in-back');
+    }
+    CH._mode = mode; CH._open = CH.open;
     fitCard();
     if (CH.open) { scrollDown(); if (CH.rec) showRecBar(); }
     const txt = document.getElementById('chText');
@@ -899,7 +921,7 @@
     .ch-card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
       display:flex;flex-direction:column;overflow:hidden;height:calc(100vh - 190px);min-height:360px}
     @media (max-width:520px){ .ch-card{border-radius:12px} }
-    .ch-head{display:flex;align-items:center;gap:9px;padding:10px 12px;border-bottom:1px solid var(--line-2);background:#fbfaf6;flex:none}
+    .ch-head{display:flex;align-items:center;gap:9px;padding:10px 12px;border-bottom:1px solid var(--line-2);background:#f4f1e2;flex:none}
     .ch-head-txt{min-width:0}
     .ch-head-txt b{display:block;font-size:13px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ch-head-txt span{font-size:10.5px;color:var(--muted)}
@@ -910,7 +932,7 @@
       display:grid;place-items:center;flex:none;padding:0}
     .ch-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px 12px 8px;background:
       radial-gradient(circle at 18% 12%, rgba(10,77,57,.035), transparent 42%),
-      radial-gradient(circle at 82% 78%, rgba(168,132,60,.05), transparent 45%), #f8f7f3;
+      radial-gradient(circle at 82% 78%, rgba(176,140,58,.06), transparent 45%), #eaf0e3;
       display:flex;flex-direction:column;gap:7px;-webkit-overflow-scrolling:touch}
     .ch-body > *:first-child{margin-top:auto}
     .ch-day{text-align:center;margin:6px 0 2px}
@@ -933,7 +955,7 @@
     .ch-voice{min-width:180px}
     .ch-vrow{display:flex;align-items:center;gap:8px;padding:1px 0 2px}
     .ch-play{width:27px;height:27px;border-radius:50%;border:0;flex:none;display:grid;place-items:center;
-      background:rgba(10,77,57,.10);color:var(--forest);padding:0}
+      background:rgba(15,81,50,.11);color:var(--forest);padding:0}
     .ch-bub.out .ch-play{background:rgba(255,255,255,.18);color:#fff}
     .ch-vmain{flex:1;min-width:0}
     .ch-wave{display:flex;align-items:flex-end;gap:2px;height:15px;overflow:hidden}
@@ -941,11 +963,11 @@
     .ch-bub.out .ch-track{background:rgba(255,255,255,.24)}
     .ch-prog{display:block;height:100%;width:0;background:var(--forest);border-radius:2px;transition:width .2s linear}
     .ch-bub.out .ch-prog{background:#eaf3ed}
-    .ch-wave i{flex:1;background:rgba(10,77,57,.28);border-radius:2px;min-width:2px}
+    .ch-wave i{flex:1;background:rgba(15,81,50,.30);border-radius:2px;min-width:2px}
     .ch-bub.out .ch-wave i{background:rgba(255,255,255,.42)}
     .ch-dur{font-size:9.5px;opacity:.72;flex:none;font-variant-numeric:tabular-nums}
     .ch-composer{display:flex;align-items:center;gap:6px;padding:8px 9px;border-top:1px solid var(--line-2);background:var(--white);flex:none}
-    .ch-input{flex:1;min-width:0;border:1px solid var(--line);background:#fbfaf6;border-radius:20px;padding:9px 13px;font-size:12.5px;outline:none}
+    .ch-input{flex:1;min-width:0;border:1px solid var(--line);background:#f6f3e6;border-radius:20px;padding:9px 13px;font-size:12.5px;outline:none}
     .ch-input:focus{border-color:var(--forest-2);background:var(--white);box-shadow:0 0 0 3px rgba(15,107,79,.08)}
     .ch-ico-btn,.ch-mic,.ch-send{width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;padding:0}
     .ch-ico-btn{background:transparent;color:var(--muted)}
@@ -961,7 +983,7 @@
     .ch-head-txt span.typing{color:var(--forest-2);font-weight:600}
     .ch-mute{margin-right:auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
       background:var(--white);color:var(--forest);display:grid;place-items:center;flex:none;padding:0}
-    .ch-mute.off{color:var(--muted);background:#f4f2ec}
+    .ch-mute.off{color:var(--muted);background:#eeeade}
     .ch-fail{color:var(--red);font-weight:800;font-size:10px;margin-left:4px}
     .ch-empty-ico svg{width:26px;height:26px}
     .ch-rec{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid var(--line-2);background:#fdf6f4;flex:none}
@@ -980,7 +1002,7 @@
     .ch-thread{display:flex;align-items:center;gap:10px;padding:11px 4px;border:0;border-bottom:1px solid var(--line-2);
       background:transparent;text-align:right;width:100%}
     .ch-thread:last-child{border-bottom:0}
-    .ch-thread:hover{background:#fbfaf6}
+    .ch-thread:hover{background:#f6f3e6}
     .ch-th-main{flex:1;min-width:0;display:block}
     .ch-th-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
     .ch-th-top b{font-size:12.5px;font-weight:700}
