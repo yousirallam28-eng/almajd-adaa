@@ -1,5 +1,5 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v4';
+const V = 'almajd-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css', './styles-v5.css',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './plex-ar-400-arabic.woff2', './plex-ar-600-arabic.woff2', './plex-ar-700-arabic.woff2'];

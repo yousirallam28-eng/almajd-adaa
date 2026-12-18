@@ -12,7 +12,7 @@ const SECTIONS = {
   library:  {key:'library',  name:'مكتبة الشيوخ والكتب', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M4 5h5v15H4z"/><path d="M9 5h5v15H9z"/><path d="M14 6l4-1 3 14-4 1z"/><path d="M3 20h18"/></svg>', cls:'l', head:'u6'}
 };
 
-SECTIONS.general = {key:'general', name:'إدارة عامة', icon:SECTIONS.kitchen.icon, cls:''};
+SECTIONS.general = {key:'general', name:'إدارة عامة', icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="1em" height="1em" style="width:1em;height:1em;vertical-align:-0.14em" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20V10l7-5 7 5v10"/><path d="M9 20v-6h6v6"/></svg>', cls:''};
 SECTIONS.general.head = null;
 
 const SECTION_ORDER = ['kitchen','cleaning','teachers','library'];
