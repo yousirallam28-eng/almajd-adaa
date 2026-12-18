@@ -181,7 +181,7 @@ function exportSection(key) {
   a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
   a.download = `تقرير-${SECTIONS[key].name}-${TODAY}.csv`;
   a.click();
-  showToast('تم تصدير إكسل القسم (تجريبي)');
+  showToast('تم تصدير القسم كملف CSV');
 }
 
 render();
