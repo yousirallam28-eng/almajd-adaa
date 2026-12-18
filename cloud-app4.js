@@ -19,6 +19,7 @@ function toastErr(e){ showToast('حصل خطأ: ' + (e && (e.message || e.error_
 window.pageLogin = function(){
   return `<div class="auth">
     <section class="auth-brand">
+      <div class="auth-watermark" aria-hidden="true"></div>
       <div class="logo-row"><div class="logo-mark">أ</div>
         <div class="logo-text"><b>أداء | معهد المجد</b><span>برنامج واحد · خمس أقسام · دخول واحد</span></div></div>
       <div>
