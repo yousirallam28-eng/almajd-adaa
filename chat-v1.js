@@ -7,7 +7,8 @@
   const CH = {
     open: null, msgs: {}, urls: {}, reads: {}, loaded: false, loading: null,
     sub: null, rec: null, playing: null, busy: false, lastCfg: null, unread: 0,
-    lastTs: null, pollTimer: null, joined: false, resubTimer: null, queue: [], sending: false
+    lastTs: null, pollTimer: null, joined: false, resubTimer: null, queue: [], sending: false,
+    peerRead: {}, pc: null, presenceLabel: '', presTimer: null, presClear: null, typingSent: 0, typingKind: null, typingStopTimer: null
   };
 
   /* ---------- أدوات ---------- */
@@ -19,6 +20,13 @@
   const headOf = k => Object.values(USERS || {}).find(u => u.role === 'head' && u.section === k) || null;
   const presOf = () => Object.values(USERS || {}).find(u => u.role === 'president') || null;
   const ICON_PRES = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.4"/><path d="M5.2 20c0-3.3 3-5.4 6.8-5.4s6.8 2.1 6.8 5.4"/></svg>';
+  const TICK1 = '<svg viewBox="0 0 16 11" width="12" height="8" aria-hidden="true"><path d="M1 6.2 4.3 9.5 11 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const TICK2 = '<svg viewBox="0 0 20 11" width="15" height="8" aria-hidden="true"><path d="M1 6.2 4.3 9.5 11 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 6.4 9.6 9.5 16.4 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const isRead = m => {
+    const pr = CH.peerRead[m.thread];
+    if (!pr) return false;
+    try { return Date.parse(pr) >= Date.parse(m.created_at); } catch(e){ return pr >= m.created_at; }
+  };
   const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.9A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4Z"/></svg>';
 
   function fmtTime(iso){
@@ -71,8 +79,25 @@
   }
 
   async function loadReads(){
-    const { data } = await sb.from('chat_reads').select('thread,last_read_at');
-    (data || []).forEach(r => { CH.reads[r.thread] = r.last_read_at; });
+    const { data } = await sb.from('chat_reads').select('thread,profile_id,last_read_at');
+    const myId = me() ? me().id : null;
+    (data || []).forEach(r => {
+      if (r.profile_id === myId) CH.reads[r.thread] = r.last_read_at;
+      else if (!CH.peerRead[r.thread] || r.last_read_at > CH.peerRead[r.thread]) CH.peerRead[r.thread] = r.last_read_at;
+    });
+  }
+
+  /* تحديث التيك في مكانه من غير إعادة رسم المحادثة */
+  function paintTicks(){
+    document.querySelectorAll('.ch-ticks[data-tick]').forEach(el => {
+      const id = el.getAttribute('data-tick');
+      let m = null;
+      THREADS.forEach(k => { if (!m) m = (CH.msgs[k] || []).find(x => x.id === id) || null; });
+      if (!m) return;
+      const read = isRead(m);
+      el.classList.toggle('read', read);
+      el.innerHTML = read ? TICK2 : TICK1;
+    });
   }
 
   async function signAll(){
@@ -123,6 +148,7 @@
     CH.msgs[m.thread].sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0));
     if (!m.pending && (!CH.lastTs || m.created_at > CH.lastTs)) CH.lastTs = m.created_at;
     if (m.media_path) await signOne(m.media_path);
+    if (me() && m.sender_id !== me().id) { CH.presenceLabel = ''; paintPresence(); }
     if (CH.open === m.thread) { paint(); scrollDown(true); markRead(m.thread); }
     else { paintList(); paintNavBadge(); }
     return true;
@@ -135,6 +161,9 @@
       CH.sub = sb.channel('chat-live')
         .on('postgres_changes', {event:'INSERT', schema:'public', table:'chat_messages'}, payload => {
           addMsg(payload && payload.new);
+        })
+        .on('postgres_changes', {event: '*', schema: 'public', table: 'chat_reads'}, () => {
+          loadReads().then(paintTicks);
         })
         .subscribe(status => {
           CH.joined = status === 'SUBSCRIBED';
@@ -149,6 +178,60 @@
           }
         });
     } catch(e){}
+  }
+
+  /* ---------- الحضور: بيكتب… / بيسجل صوت… ---------- */
+  function joinPresence(thread){
+    leavePresence();
+    if (!thread) return;
+    try {
+      CH.pc = sb.channel('presence-' + thread, {config: {presence: {key: me().id}}});
+      CH.pc.on('presence', {event: 'sync'}, readPresence);
+      CH.pc.on('presence', {event: 'join'}, readPresence);
+      CH.pc.on('presence', {event: 'leave'}, readPresence);
+      CH.pc.subscribe();
+    } catch(e){}
+    if (!CH.presTimer) CH.presTimer = setInterval(readPresence, 2000);
+  }
+  function leavePresence(){
+    if (CH.pc) { try { CH.pc.untrack(); sb.removeChannel(CH.pc); } catch(e){} CH.pc = null; }
+    CH.presenceLabel = '';
+    paintPresence();
+  }
+  function readPresence(){
+    let state = {};
+    try { state = CH.pc ? (CH.pc.presenceState() || {}) : {}; } catch(e){}
+    const myId = me() ? me().id : null;
+    let typing = null;
+    Object.keys(state).forEach(k => {
+      if (k === myId) return;
+      (state[k] || []).forEach(m => { if (m && m.typing) typing = m.typing; });
+    });
+    if (typing) {
+      CH.presenceLabel = typing === 'voice' ? 'بيسجل صوت…' : 'بيكتب…';
+      if (CH.presClear) clearTimeout(CH.presClear);
+      CH.presClear = setTimeout(() => { CH.presenceLabel = ''; paintPresence(); }, 6500);
+    } else {
+      CH.presenceLabel = '';
+    }
+    paintPresence();
+  }
+  function paintPresence(){
+    const el = document.getElementById('chSub');
+    if (!el) return;
+    const base = el.getAttribute('data-base') || '';
+    const lab = CH.presenceLabel || '';
+    el.textContent = lab || base;
+    el.classList.toggle('typing', !!lab);
+  }
+  function trackTyping(kind){
+    if (!CH.pc) return;
+    const now = Date.now();
+    if (kind && now - CH.typingSent < 900 && CH.typingKind === kind) return;
+    CH.typingSent = now; CH.typingKind = kind;
+    try { CH.pc.track({typing: kind || null, at: now}); } catch(e){}
+    if (CH.typingStopTimer) clearTimeout(CH.typingStopTimer);
+    if (kind) CH.typingStopTimer = setTimeout(() => trackTyping(null), 2600);
   }
 
   /* ---------- شبكة أمان: استطلاع خفيف كل ٣ ثواني ---------- */
@@ -175,6 +258,7 @@
       if (document.visibilityState === 'hidden') return;
       if (!CH.joined) { try { if (CH.sub) { sb.removeChannel(CH.sub); CH.sub = null; } } catch(e){} subscribe(); }
       poll();
+      loadReads().then(paintTicks);
     }, 3000);
   }
 
@@ -186,7 +270,9 @@
     const showName = !mine && who.role === 'manager';
     const time = `<span class="ch-t">${esc2(fmtTime(m.created_at))}</span>`;
     const flag = m.pending ? '<span class="ch-pend">…</span>' : m.failed ? '<span class="ch-fail">!</span>' : '';
-    const meta = `<div class="ch-meta">${flag}${time}</div>`;
+    const tick = (mine && !m.pending && !m.failed)
+      ? `<span class="ch-ticks${isRead(m) ? ' read' : ''}" data-tick="${esc2(m.id)}">${isRead(m) ? TICK2 : TICK1}</span>` : '';
+    const meta = `<div class="ch-meta">${tick}${flag}${time}</div>`;
     if (m.kind === 'photo') {
       const url = CH.urls[m.media_path];
       return `<div class="ch-row ${mine ? 'me' : 'them'}">
@@ -313,7 +399,7 @@
       ${isHead(u) ? '' : `<button class="ch-back" data-chat-back="1" aria-label="رجوع">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>`}
       <span class="ch-av sm">${isHead(u) ? ICON_PRES : tIcon(thread)}</span>
-      <div class="ch-head-txt"><b>${esc2(title)}</b><span>${esc2(sub)}</span></div>
+      <div class="ch-head-txt"><b>${esc2(title)}</b><span id="chSub" data-base="${esc2(sub)}">${esc2(sub)}</span></div>
     </div>`;
   }
 
@@ -370,6 +456,7 @@
         const s = document.getElementById('chSend'), m = document.getElementById('chMic');
         if (s) { s.hidden = !has; s.disabled = !has; }
         if (m) m.hidden = has;
+        trackTyping(has ? 'text' : null);
       });
       txt.addEventListener('keydown', e => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); }
@@ -386,8 +473,13 @@
       file.addEventListener('change', () => { if (file.files && file.files[0]) sendPhoto(file.files[0]); file.value = ''; });
     }
     paintNavBadge();
+    if (CH.open) {
+      joinPresence(CH.open);
+      if (unreadOf(CH.open) > 0) markRead(CH.open);
+    }
     startPoll();
     poll();
+    loadReads().then(paintTicks);
     try {
       const on = document.querySelector('.tabs .tab.on');
       if (on && on.parentElement && on.parentElement.scrollWidth > on.parentElement.clientWidth) {
@@ -402,6 +494,8 @@
     if (!document.getElementById('chatRoot')) return;
     if (!CH.joined) { try { if (CH.sub) { sb.removeChannel(CH.sub); CH.sub = null; } } catch(e){} subscribe(); }
     poll();
+    loadReads().then(paintTicks);
+    if (CH.open && !CH.pc) joinPresence(CH.open);
   });
 
   /* ---------- إرسال ---------- */
@@ -449,6 +543,7 @@
     if (sb1) { sb1.hidden = true; sb1.disabled = true; }
     if (m1) m1.hidden = false;
     el.focus();
+    trackTyping(null);
     // فقاعة فورية بحالة إرسال
     const tmp = {id: 'tmp-' + crypto.randomUUID(), thread, sender_id: me().id, kind: 'text', body,
                  created_at: new Date().toISOString(), pending: true};
@@ -535,6 +630,7 @@
       mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       CH.rec = {mr, stream, started: Date.now(), chunks, timer: null};
       mr.start();
+      trackTyping('voice');
       showRecBar();
       CH.rec.timer = setInterval(() => {
         const t = document.getElementById('chRecT');
@@ -570,6 +666,7 @@
     const finish = async blob => {
       try { rec.stream.getTracks().forEach(t => t.stop()); } catch(e){}
       CH.rec = null;
+      trackTyping(null);
       const wrap = document.getElementById('chRecWrap');
       const comp = document.getElementById('chComposer');
       if (wrap) wrap.innerHTML = '';
@@ -659,7 +756,7 @@
     const th = e.target.closest('[data-thread]');
     if (th) { e.preventDefault(); openThread(th.getAttribute('data-thread')); return; }
     const back = e.target.closest('[data-chat-back]');
-    if (back) { e.preventDefault(); CH.open = null; mount(); return; }
+    if (back) { e.preventDefault(); CH.open = null; leavePresence(); mount(); return; }
     const play = e.target.closest('[data-play]');
     if (play) { e.preventDefault(); togglePlay(play.getAttribute('data-play')); return; }
     const img = e.target.closest('[data-img]');
@@ -802,6 +899,9 @@
     .ch-bub.pending{opacity:.7}
     .ch-bub.failed{border:1px solid var(--red)!important;background:#fdf1ef!important;color:var(--ink)!important}
     .ch-pend{font-size:10px;opacity:.7;margin-left:4px;line-height:1}
+    .ch-ticks{display:inline-flex;align-items:center;margin-left:5px;color:#cfe3d8;opacity:.85}
+    .ch-ticks.read{color:#9fe0bf;opacity:1}
+    .ch-head-txt span.typing{color:var(--forest-2);font-weight:600}
     .ch-fail{color:var(--red);font-weight:800;font-size:10px;margin-left:4px}
     .ch-empty-ico svg{width:26px;height:26px}
     .ch-rec{display:flex;align-items:center;gap:8px;padding:9px 12px;border-top:1px solid var(--line-2);background:#fdf6f4;flex:none}
