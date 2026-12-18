@@ -173,13 +173,6 @@ function mahamiPage(u) {
             <span>📅 ${esc(t.due)}</span></div></div>
           <div class="side">${pill(t.status)}</div></div>`).join('')}</div></div>
       <div>
-        <div class="card"><div class="card-head"><h3>أهداف الشهر</h3><span class="hint">${GOALS.length}</span></div>
-          <div class="card-pad">${GOALS.map(g => `<div class="section-row" style="align-items:flex-start">
-            <span class="sec-ico" style="width:30px;height:30px;font-size:13px;background:${g.state === 'green' ? 'var(--green-bg)' : g.state === 'review' ? 'var(--amber-bg)' : 'var(--red-bg)'};color:${g.state === 'green' ? 'var(--green)' : g.state === 'review' ? 'var(--amber)' : 'var(--red)'}">●</span>
-            <div style="flex:1"><div style="font-size:12.5px;font-weight:600">${esc(g.title)}</div>
-              <div class="tiny muted">${esc(g.section)} · التسليم ${esc(g.due)}</div></div>
-            <span class="pill ${TASK_STATE[g.state].cls}">${TASK_STATE[g.state].label}</span>
-          </div>`).join('')}</div></div>
         <div class="card" style="margin-top:14px"><div class="card-head"><h3>أقسام المهام</h3><span class="hint">زي برنامج مهامي</span></div>
           <div class="card-pad"><div class="chips">${MY_SECTIONS.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>
             <div class="tiny muted" style="margin-top:8px">الأقسام والأهداف بتتضاف وتتعدل من جوه البرنامج.</div></div></div>

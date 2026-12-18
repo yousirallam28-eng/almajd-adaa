@@ -1,0 +1,240 @@
+/* ===== نظام المهام الإدارية — نسخة المواصفات =====
+   خمس حالات على الشاشة:
+     جديدة  →  قيد التنفيذ  →  تنتظر تأكيد الإنجاز  →  مكتملة ومعتمدة
+     ومتأخرة: عدّى موعد التسليم والمسؤول لسه ما أعلنش التنفيذ.
+   الرئيس والمدير: بيبعتوا المهام، وبيعتمدوا الإنجاز.
+   المسؤول: بيستلم، بيبدأ، وبيعلن «تم التنفيذ» — ومش بيقدر يعتمد حاجة.
+*/
+(function () {
+  'use strict';
+
+  var LBL = {
+    new:    { label: 'جديدة',                cls: 'new'   },
+    doing:  { label: 'قيد التنفيذ',          cls: 'doing' },
+    review: { label: 'تنتظر تأكيد الإنجاز',   cls: 'doing' },
+    done:   { label: 'مكتملة ومعتمدة',       cls: 'done'  },
+    late:   { label: 'متأخرة',               cls: 'late'  }
+  };
+
+  /* الحالات الخمسة تتحكم في pill() اللي في باقي الصفحات كمان */
+  try {
+    if (typeof STATUS === 'object' && STATUS) {
+      STATUS.new    = { label: LBL.new.label,    cls: LBL.new.cls };
+      STATUS.doing  = { label: LBL.doing.label,  cls: LBL.doing.cls };
+      STATUS.review = { label: LBL.review.label, cls: LBL.review.cls };
+      STATUS.done   = { label: LBL.done.label,   cls: LBL.done.cls };
+      STATUS.late   = { label: LBL.late.label,   cls: LBL.late.cls };
+    }
+  } catch (e) {}
+
+  var DURLBL = { 1: 'يوم', 2: 'يومين', 3: '٣ أيام', 7: 'أسبوع', 14: 'أسبوعين', 28: '٤ أسابيع' };
+  var REPLBL = { none: 'بدون تكرار', daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري' };
+
+  function localToday() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function day(s) { return String(s || '').slice(0, 10); }
+
+  /* الحالة اللي بتظهر للمستخدم (متأخرة محسوبة من الموعد) */
+  function shown(t) {
+    if (t.status === 'done') return 'done';
+    if (t.status === 'review') return 'review';
+    if (t.due && day(t.due) && day(t.due) < localToday()) return 'late';
+    return t.status === 'doing' ? 'doing' : 'new';
+  }
+
+  function chip(st) {
+    var x = LBL[st] || LBL.new;
+    return '<span class="pill ' + x.cls + '">' + x.label + '</span>';
+  }
+  function nameOf(id) { return (typeof USERS === 'object' && USERS[id] && USERS[id].name) || '—'; }
+  function secName(k) { return (typeof SECTIONS === 'object' && SECTIONS[k] && SECTIONS[k].name) || ''; }
+  function btn(attr, id, label, cls) {
+    return '<button class="btn btn-sm ' + (cls || 'btn-ghost') + '" ' + attr + '="' + id + '">' + label + '</button>';
+  }
+
+  function meta(t) {
+    var bits = [];
+    bits.push('📅 التسليم ' + (day(t.due) || '—'));
+    if (t.durationDays) bits.push('⏱ ' + (DURLBL[t.durationDays] || (t.durationDays + ' يوم')));
+    if (t.repeat && t.repeat !== 'none') bits.push('🔁 ' + (REPLBL[t.repeat] || t.repeat));
+    if (secName(t.section)) bits.push(secName(t.section));
+    return '<div class="task-meta">' + bits.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>';
+  }
+
+  function actions(t, u) {
+    var st = shown(t);
+    var mine = t.to === u.id;
+    var creator = t.from === u.id;
+    var out = [];
+    if (mine && st === 'new') out.push(btn('data-tx-start', t.id, 'ابدأ التنفيذ', 'btn-ghost'));
+    if (mine && (st === 'new' || st === 'doing' || st === 'late')) out.push(btn('data-tx-declare', t.id, 'تم التنفيذ', 'btn-primary'));
+    if (mine && st === 'review') out.push('<span class="tiny muted">مستنية تأكيد ' + esc(nameOf(t.from)) + '</span>');
+    if (creator && st === 'review') {
+      out.push(btn('data-tx-confirm', t.id, 'تأكيد الإنجاز', 'btn-primary'));
+      out.push(btn('data-tx-reject', t.id, 'مش تمام', 'btn-ghost'));
+    }
+    if (creator && st === 'done') out.push('<span class="tiny muted">معتمدة ✓</span>');
+    return out.join('');
+  }
+
+  function card(t, u, opts) {
+    var st = shown(t);
+    var o = opts || {};
+    return '<div class="task-item" data-tcard="' + t.id + '" style="align-items:flex-start;flex-wrap:wrap">'
+      + '<span class="box ' + (st === 'done' ? 'done' : '') + '">' + (st === 'done' ? '✓' : '') + '</span>'
+      + '<div class="body" style="min-width:0">'
+      +   '<div class="task-title">' + esc(t.title) + '</div>'
+      +   (t.desc ? '<div class="task-meta"><span>' + esc(t.desc) + '</span></div>' : '')
+      +   meta(t)
+      +   '<div class="task-meta">'
+      +     '<span>من ' + esc(nameOf(t.from)) + '</span>'
+      +     (o.hideTo ? '' : '<span>إلى ' + esc(nameOf(t.to)) + '</span>')
+      +     '<span>اتبعتت ' + esc(day(t.created) || '—') + '</span>'
+      +   '</div>'
+      + '</div>'
+      + '<div class="side" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">'
+      +   chip(st) + actions(t, u)
+      + '</div>'
+    + '</div>';
+  }
+
+  function emptyBox(title, sub) {
+    return '<div class="card"><div class="card-pad" style="text-align:center;padding:22px 14px">'
+      + '<div style="font-size:13.5px;font-weight:600;margin-bottom:6px">' + esc(title) + '</div>'
+      + '<div class="tiny muted">' + esc(sub) + '</div></div></div>';
+  }
+
+  function counts(list) {
+    var c = { new: 0, doing: 0, review: 0, done: 0, late: 0 };
+    list.forEach(function (t) { c[shown(t)] = (c[shown(t)] || 0) + 1; });
+    return c;
+  }
+
+  /* ---------- مهامي ---------- */
+  var myFilter = 'all';
+
+  window.mahamiPage = function (u) {
+    var isBoss = u.role === 'president' || u.role === 'manager';
+    var incoming = TASKS.filter(function (t) { return t.to === u.id; });
+    var toConfirm = isBoss ? TASKS.filter(function (t) { return t.from === u.id && shown(t) === 'review'; }) : [];
+    var c = counts(incoming);
+
+    var list = incoming.filter(function (t) { return myFilter === 'all' ? true : shown(t) === myFilter; })
+      .sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); });
+
+    var chips = [['all', 'الكل'], ['new', 'جديدة'], ['doing', 'قيد التنفيذ'], ['review', 'تنتظر التأكيد'], ['late', 'متأخرة'], ['done', 'مكتملة']]
+      .map(function (x) {
+        return '<button class="chip ' + (myFilter === x[0] ? 'is-on' : '') + '" data-tmy="' + x[0] + '">' + x[1] + '</button>';
+      }).join('');
+
+    var banner = toConfirm.length
+      ? '<div class="note-box" style="margin-bottom:14px"><span class="i">👁</span><span>' + toConfirm.length
+        + ' مهمة أعلن المسؤول تنفيذها ومستنية تأكيدك — <b>تأكيد الإنجاز</b> بيقفلها، و<b>مش تمام</b> بيرجّعها له.</span></div>'
+      : '';
+
+    var confirmBlock = toConfirm.length
+      ? '<div class="card" style="margin-top:16px"><div class="card-head"><h3>مستنية تأكيدك</h3><span class="hint">' + toConfirm.length + '</span></div>'
+        + '<div class="card-pad" style="padding-top:8px">' + toConfirm.map(function (t) { return card(t, u); }).join('') + '</div></div>'
+      : '';
+
+    return pageHead('مهامي', 'المهام اللي وصلتلك. المسؤول بيعلن «تم التنفيذ»، والاعتماد من اللي بعت المهمة بس.')
+      + banner
+      + '<div class="grid-4">'
+      +   statCard('جديدة', c.new, 'لسه ما ابدأتش', '📥')
+      +   statCard('قيد التنفيذ', c.doing, 'شغّالة دلوقتي', '🛠')
+      +   statCard('متأخرة', c.late, 'فات ميعادها', '⚠️', 'red')
+      +   statCard('تنتظر التأكيد', c.review, 'معلنة ومستنية اعتماد', '👁', 'amber')
+      + '</div>'
+      + '<div class="card" style="margin-top:16px"><div class="card-head"><h3>المهام الواردة</h3><span class="hint">' + list.length + ' من ' + incoming.length + '</span></div>'
+      +   '<div class="card-pad" style="padding-top:10px"><div class="chips" style="margin-bottom:10px">' + chips + '</div>'
+      +   (list.length ? list.map(function (t) { return card(t, u); }).join('')
+                        : emptyBox(incoming.length ? 'مفيش نتائج في الفلتر ده' : 'مفيش مهام وصلتك لسه',
+                                   incoming.length ? 'غيّر الفلتر أو ارجع للكل.' : 'أول ما تبعتلك الإدارة مهمة هتلاقيها هنا.'))
+      + '</div></div>'
+      + confirmBlock;
+  };
+
+  /* ---------- المهام المرسلة ---------- */
+  var sentFilter = 'all';
+
+  window.pageSent = function (u) {
+    var all = TASKS.filter(function (t) { return t.from === u.id; });
+    var c = counts(all);
+    var list = all.filter(function (t) { return sentFilter === 'all' ? true : shown(t) === sentFilter; })
+      .sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); });
+
+    var chips = [['all', 'الكل ' + all.length], ['new', 'جديدة ' + c.new], ['doing', 'قيد التنفيذ ' + c.doing],
+                 ['review', 'تنتظر التأكيد ' + c.review], ['late', 'متأخرة ' + c.late], ['done', 'مكتملة ' + c.done]]
+      .map(function (x) {
+        return '<button class="chip ' + (sentFilter === x[0] ? 'is-on' : '') + '" data-tsent="' + x[0] + '">' + x[1] + '</button>';
+      }).join('');
+
+    var pending = all.filter(function (t) { return shown(t) === 'review'; }).length;
+    var banner = pending
+      ? '<div class="note-box" style="margin-bottom:14px"><span class="i">👁</span><span>' + pending + ' مهمة مستنية تأكيدك دلوقتي.</span></div>'
+      : '';
+
+    return pageHead('المهام المرسلة', 'كل المهام اللي بعتها، وحالتها. الاعتماد بيقفل المهمة نهائي.')
+      + banner
+      + '<div class="card"><div class="card-head"><h3>المهام</h3><span class="hint">' + list.length + ' من ' + all.length + '</span></div>'
+      + '<div class="card-pad" style="padding-top:10px"><div class="chips" style="margin-bottom:10px">' + chips + '</div>'
+      + (list.length ? list.map(function (t) { return card(t, u); }).join('')
+                     : emptyBox(all.length ? 'مفيش نتائج في الفلتر ده' : 'مفيش مهام بعتها لسه',
+                                all.length ? 'غيّر الفلتر.' : 'من «+ مهمة جديدة» تقدر تبعت أول مهمة.'))
+      + '</div></div>';
+  };
+
+  /* ---------- التحديثات ---------- */
+  function upd(id, patch, okMsg) {
+    return sb.from('tasks').update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq('id', id).select();
+  }
+
+  document.addEventListener('click', async function (e) {
+    var f1 = e.target.closest('[data-tmy]');
+    if (f1) { e.preventDefault(); myFilter = f1.getAttribute('data-tmy'); render(); return; }
+    var f2 = e.target.closest('[data-tsent]');
+    if (f2) { e.preventDefault(); sentFilter = f2.getAttribute('data-tsent'); render(); return; }
+
+    var el, id;
+    if ((el = e.target.closest('[data-tx-start]'))) {
+      e.preventDefault(); id = el.getAttribute('data-tx-start');
+      el.disabled = true;
+      var r1 = await upd(id, { state: 'doing' });
+      if (r1 && r1.error) { el.disabled = false; toastErr(r1.error); return; }
+      showToast('المهمة بقت قيد التنفيذ');
+      await refresh(); return;
+    }
+    if ((el = e.target.closest('[data-tx-declare]'))) {
+      e.preventDefault(); id = el.getAttribute('data-tx-declare');
+      el.disabled = true;
+      var r2 = await upd(id, { state: 'review' });
+      if (r2 && r2.error) { el.disabled = false; toastErr(r2.error); return; }
+      showToast('تم التنفيذ — المهمة راحت لصاحبها للتأكيد');
+      await refresh(); return;
+    }
+    if ((el = e.target.closest('[data-tx-confirm]'))) {
+      e.preventDefault(); id = el.getAttribute('data-tx-confirm');
+      el.disabled = true;
+      var r3 = await upd(id, { state: 'done' });
+      if (r3 && r3.error) { el.disabled = false; toastErr(r3.error); return; }
+      showToast('اتعمدت المهمة وخلصت');
+      await refresh(); return;
+    }
+    if ((el = e.target.closest('[data-tx-reject]'))) {
+      e.preventDefault(); id = el.getAttribute('data-tx-reject');
+      openModal('إرجاع المهمة للمسؤول', [
+        { id: 'rv-note', label: 'سبب الإرجاع (اختياري)', value: '' }
+      ], async function () {
+        var note = (document.getElementById('rv-note') || {}).value || '';
+        closeModal();
+        var r4 = await upd(id, { state: 'doing', review_note: note.trim() || null });
+        if (r4 && r4.error) { toastErr(r4.error); return; }
+        showToast('المهمة رجعت للمسؤول يصلّحها');
+        await refresh();
+      });
+      return;
+    }
+  });
+})();

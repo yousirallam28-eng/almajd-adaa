@@ -54,7 +54,6 @@
 
   async function exportJSON(u){
     const out = { app: 'almajd-unified', exported_at: new Date().toISOString(), user: {name: u.name, role: u.role, section: u.section || null} };
-    try { const g = await sb.from('goals').select('*'); out.goals = (g && g.data) || []; } catch(e) { out.goals = []; }
     out.tasks = (typeof TASKS !== 'undefined' ? TASKS : []);
     out.sections = (typeof SECTION_ORDER !== 'undefined' ? SECTION_ORDER : []).map(k => ({key: k, name: (SECTIONS[k] || {}).name, head: ((USERS[(SECTIONS[k] || {}).head] || {}).name) || null}));
     out.stats = (typeof STATS !== 'undefined' ? STATS : {});
