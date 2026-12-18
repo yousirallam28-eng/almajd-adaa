@@ -41,6 +41,7 @@
     b.className = 'install-btn';
     b.setAttribute('data-install', '1');
     b.title = 'تثبيت التطبيق على الشاشة الرئيسية';
+    b.setAttribute('aria-label', 'تثبيت التطبيق على الشاشة الرئيسية');
     b.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4.5 19.5h15"/></svg><span>ثبّت التطبيق</span>';
     b.addEventListener('click', async () => {
       if (deferred) {
