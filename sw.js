@@ -1,5 +1,5 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v10';
+const V = 'almajd-v11';
 const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css', './styles-v5.css',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './plex-ar-400-arabic.woff2', './plex-ar-600-arabic.woff2', './plex-ar-700-arabic.woff2'];
@@ -46,4 +46,61 @@ self.addEventListener('fetch', e => {
       return r;
     }).catch(() => hit))
   );
+});
+
+
+/* ---------- إشعارات خارج التطبيق ---------- */
+function chatMuted() {
+  return new Promise(function (res) {
+    try {
+      var req = indexedDB.open('almajd-flags', 1);
+      req.onupgradeneeded = function () { try { req.result.createObjectStore('f'); } catch (e) {} };
+      req.onsuccess = function () {
+        try {
+          var g = req.result.transaction('f', 'readonly').objectStore('f').get('chat-mute');
+          g.onsuccess = function () { res(!!g.result); };
+          g.onerror = function () { res(false); };
+        } catch (e) { res(false); }
+      };
+      req.onerror = function () { res(false); };
+    } catch (e) { res(false); }
+  });
+}
+
+self.addEventListener('push', function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { try { d = {title: 'إشعار', body: e.data.text()}; } catch (e2) { d = {}; } }
+  var isChat = d.tag === 'chat' || String(d.url || '').indexOf('chat:') === 0;
+  e.waitUntil(chatMuted().then(function (muted) {
+    if (isChat && muted) return;
+    return self.registration.showNotification(d.title || 'إشعار جديد', {
+      body: d.body || '',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      vibrate: [90, 40, 90],
+      data: {url: d.url || './'},
+      dir: 'rtl',
+      lang: 'ar'
+    });
+  }));
+});
+
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || './';
+  var hash = url.indexOf('chat:') === 0 ? '#' + url : (url.charAt(0) === '#' ? url : '#' + url);
+  e.waitUntil((async function () {
+    var all = await clients.matchAll({type: 'window', includeUncontrolled: true});
+    for (var i = 0; i < all.length; i++) {
+      var c = all[i];
+      if (c.url.indexOf(self.registration.scope) === 0) {
+        try { await c.focus(); } catch (err) {}
+        try { c.postMessage({go: url}); } catch (err) {}
+        return;
+      }
+    }
+    if (clients.openWindow) return clients.openWindow('./' + hash);
+  })());
 });
