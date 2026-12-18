@@ -258,7 +258,7 @@ td b{font-weight:600}
 .ch-voice.failed .ch-play{background:var(--line);color:var(--ink)}
 
 /* ===== اللوجو + زرار التثبيت ===== */
-.logo-mark{background:url("logo.svg") center/contain no-repeat!important;color:transparent!important;font-size:0!important;border-radius:9px;width:34px;height:34px;flex:0 0 34px}
+.logo-mark{background:#fbf8ec url("logo-mark-1024.png") center/86% no-repeat!important;color:transparent!important;font-size:0!important;border-radius:10px;width:36px;height:36px;flex:0 0 36px;box-shadow:0 1px 3px rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.35)}
 .install-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--white);color:var(--forest);font:600 11.5px/1 'Cairo',sans-serif;cursor:pointer;white-space:nowrap}
 .install-btn:hover{background:var(--forest-3);border-color:var(--forest-2)}
 .install-btn:active{transform:translateY(1px)}
