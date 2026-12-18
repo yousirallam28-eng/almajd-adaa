@@ -41,8 +41,6 @@ pageSend = function (u, preselect) {
           <div class="field full"><label>التفاصيل</label><textarea id="send-details" required placeholder="اكتب المطلوب بالتفصيل، وأي موعد أو شرط مهم"></textarea></div>
           <div class="field"><label>آخر ميعاد للتسليم</label><input id="send-due" type="date" required dir="ltr" value="${todayISO()}"></div>
           <div class="field"><label>الأولوية</label><select id="send-priority"><option>عادية</option><option>مهمة</option><option>عاجلة</option></select></div>
-          <div class="field full"><label>مدة التنفيذ</label>
-            <div class="chips" id="send-duration">${[[1,'يوم'],[2,'يومين'],[3,'٣ أيام'],[7,'أسبوع'],[14,'أسبوعين'],[28,'٤ أسابيع']].map(([d,l]) => `<button type="button" class="chip" data-dur="${d}">${l}</button>`).join('')}</div></div>
           <div class="field full"><label>التكرار</label>
             <div class="chips" id="send-repeat">${[['none','بدون'],['daily','يومي'],['weekly','أسبوعي'],['monthly','شهري']].map(([k,l]) => `<button type="button" class="chip ${k === 'none' ? 'on' : ''}" data-rep="${k}">${l}</button>`).join('')}</div></div>
         </div>

@@ -318,13 +318,10 @@ document.addEventListener('click', async e => {
     const a = assigneeFor(route);
     if (!a.id) { showToast('مفيش مستلم متسجل للقسم ده'); return; }
     btn.disabled = true;
-    const durEl = document.querySelector('#send-duration .chip.on');
     const repEl = document.querySelector('#send-repeat .chip.on');
-    if (!durEl) { showToast('اختار مدة التنفيذ الأول'); return; }
     const { error } = await sb.from('tasks').insert({
       title, details: details, section: a.section, assignee_id: a.id, created_by: ME.id,
       due_date: dueVal, priority: val('send-priority') || 'عادية', state: 'new',
-      duration_days: durEl ? Number(durEl.dataset.dur) : null,
       repeat_freq: repEl ? repEl.dataset.rep : 'none'
     });
     btn.disabled = false;
