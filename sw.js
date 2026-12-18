@@ -1,5 +1,5 @@
 /* أداء — معهد المجد · service worker (offline shell + cache busting) */
-const V = 'almajd-v9';
+const V = 'almajd-v10';
 const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css', './styles-v5.css',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
   './plex-ar-400-arabic.woff2', './plex-ar-600-arabic.woff2', './plex-ar-700-arabic.woff2'];
@@ -7,6 +7,8 @@ const CORE = ['./', './index.html', './manifest.webmanifest', './styles-v4.css',
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
 });
+
+self.addEventListener('message', e => { if (e.data === 'skip-waiting') self.skipWaiting(); });
 
 self.addEventListener('activate', e => {
   e.waitUntil(
@@ -22,19 +24,24 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;            /* supabase / fonts / cdn: على الشبكة زي ما هي */
 
-  if (req.mode === 'navigate') {                          /* الصفحة: الشبكة أولًا عشان أي تحديث يظهر فورًا */
+  if (req.mode === 'navigate') {   /* الصفحة: من الشبكة دايمًا ومن غير كاش. الكاش بس لو النت مقطوع فعلاً */
     e.respondWith(
-      fetch(req).then(r => {
+      fetch(req, {cache: 'no-store'}).then(r => {
         const c = r.clone();
         caches.open(V).then(x => x.put('./index.html', c)).catch(() => {});
         return r;
-      }).catch(() => caches.match('./index.html').then(r => r || caches.match('./')))
+      }).catch(() => {
+        if (self.navigator && self.navigator.onLine === false) {
+          return caches.match('./index.html').then(r => r || caches.match('./'));
+        }
+        return new Response('', {status: 503, statusText: 'offline'});
+      })
     );
     return;
   }
 
   e.respondWith(
-    caches.match(req, {ignoreSearch: true}).then(hit => hit || fetch(req).then(r => {
+    caches.match(req).then(hit => hit || fetch(req).then(r => {
       if (r && r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(req, c)).catch(() => {}); }
       return r;
     }).catch(() => hit))

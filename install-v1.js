@@ -68,8 +68,23 @@
   });
 
   if ('serviceWorker' in navigator) {
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;   /* أول تثبيت ما يعملش ريفريش */
+      reloaded = true;
+      location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+        const ping = () => { try { reg.update(); } catch (e) {} };
+        ping();
+        setInterval(ping, 30 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') ping();
+        });
+        window.addEventListener('online', ping);
+      }).catch(() => {});
     });
   }
 })();
