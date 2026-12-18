@@ -27,6 +27,18 @@
     }
   } catch (e) {}
 
+  var PRI = {
+    'عادية': { color: 'var(--forest-2)', bg: 'var(--forest-3)', label: 'عادية' },
+    'مهمة':  { color: 'var(--gold)',     bg: 'var(--gold-soft)', label: 'مهمة' },
+    'عاجلة': { color: 'var(--red)',      bg: 'var(--red-bg)',    label: 'عاجلة' }
+  };
+  function pri(p) { return PRI[p] || PRI['عادية']; }
+  function priBadge(p) {
+    var x = pri(p);
+    return '<span class="pill" style="background:' + x.bg + ';color:' + x.color + ';font-size:11px">'
+      + 'الأولوية: ' + x.label + '</span>';
+  }
+
   var DURLBL = { 1: 'يوم', 2: 'يومين', 3: '٣ أيام', 7: 'أسبوع', 14: 'أسبوعين', 28: '٤ أسابيع' };
   var REPLBL = { none: 'بدون تكرار', daily: 'يومي', weekly: 'أسبوعي', monthly: 'شهري' };
 
@@ -83,12 +95,13 @@
     var st = shown(t);
     var o = opts || {};
     var acts = actions(t, u);
-    return '<div class="task-item" data-tcard="' + t.id + '" style="align-items:flex-start;flex-wrap:wrap">'
+    var pc = pri(t.priority);
+    return '<div class="task-item" data-tcard="' + t.id + '" style="align-items:flex-start;flex-wrap:wrap;border-inline-start:5px solid ' + pc.color + '">'
       + '<span class="box ' + (st === 'done' ? 'done' : '') + '">' + (st === 'done' ? '✓' : '') + '</span>'
       + '<div class="body" style="min-width:0;flex:1">'
       +   '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">'
       +     '<div class="task-title" style="flex:1;min-width:0">' + esc(t.title) + '</div>'
-      +     chip(st)
+      +     '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + chip(st) + priBadge(t.priority) + '</div>'
       +   '</div>'
       +   (t.desc ? '<div class="task-meta"><span>' + esc(t.desc) + '</span></div>' : '')
       +   meta(t)
