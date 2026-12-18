@@ -400,7 +400,7 @@
         var btn = document.querySelector('[data-thread="' + th + '"]');
         if (btn) { btn.click(); ok = true; }
         else {
-          var nav = document.querySelector('[data-page="chat"], [data-nav="chat"], a[href="#chat"]');
+          var nav = document.querySelector('[data-page="chat"], [data-go="chat"], [data-nav="chat"], a[href="#chat"]');
           if (nav) nav.click();
         }
       } else if (h.indexOf('report:') === 0) {
@@ -408,11 +408,11 @@
         var repBtn = document.querySelector('[data-report="' + rid + '"]');
         if (repBtn) { repBtn.click(); ok = true; }
         else {
-          var inboxNav = document.querySelector('[data-page="inbox"], a[href="#inbox"]');
+          var inboxNav = document.querySelector('[data-page="inbox"], [data-go="inbox"], a[href="#inbox"]');
           if (inboxNav && tries < 6) inboxNav.click();
         }
       } else {
-        var el = document.querySelector('[data-page="' + h + '"], a[href="#' + h + '"]');
+        var el = document.querySelector('[data-page="' + h + '"], [data-go="' + h + '"], a[href="#' + h + '"]');
         if (el) { el.click(); ok = true; }
       }
       if (ok || tries > 12) { clearInterval(t); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
