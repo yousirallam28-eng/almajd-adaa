@@ -1,11 +1,12 @@
 :root{
-  --forest:#0a4d39; --forest-2:#0f6b4f; --forest-3:#e9f1ec;
-  --gold:#a8843c; --gold-soft:#f3ebd9;
-  --paper:#f6f4ef; --white:#fff; --ink:#16241d; --muted:#6d7c74;
-  --line:#e4e1d8; --line-2:#eeebe3;
-  --red:#a5433a; --red-bg:#f9e9e6; --amber:#9a6c14; --amber-bg:#fbf1dc;
-  --green:#1c7a52; --green-bg:#e8f2ea;
-  --shadow:0 1px 2px rgba(22,36,29,.04), 0 12px 32px rgba(22,36,29,.06);
+  /* ألوان مأخوذة من موقع الطلاب: أخضر أعمق، ورق كريمي، خلفية سَيج متوسطة */
+  --forest:#0f5132; --forest-2:#176b3a; --forest-3:#e4eede;
+  --gold:#b08c3a; --gold-soft:#f0e6cb;
+  --paper:#d8e3d1; --white:#fbf8ec; --ink:#183d25; --muted:#5c7263;
+  --line:#c8d6c0; --line-2:#dde7d6;
+  --red:#a5433a; --red-bg:#f7e7e3; --amber:#8a6212; --amber-bg:#f4e9cf;
+  --green:#176b3a; --green-bg:#e4eede;
+  --shadow:0 1px 2px rgba(24,61,37,.06), 0 12px 30px rgba(24,61,37,.10);
   --radius:16px; --radius-sm:11px;
   --font:'Cairo','Noto Kufi Arabic','Noto Sans Arabic',system-ui,Tahoma,sans-serif;
 }
@@ -24,11 +25,11 @@ p{margin:0}
 
 /* ---------- login ---------- */
 .auth{min-height:100vh;display:grid;grid-template-columns:1.05fr .95fr}
-.auth-brand{background:linear-gradient(160deg,#0a4d39 0%,#0f6b4f 58%,#0b3d2e 100%);color:#f4f7f3;padding:56px 60px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.auth-brand{background:linear-gradient(160deg,#0f5132 0%,#176b3a 58%,#0b3a24 100%);color:#f4f7f3;padding:56px 60px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
 .auth-brand:after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;border:1px solid rgba(255,255,255,.10);left:-190px;bottom:-210px}
 .auth-brand:before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;border:1px solid rgba(255,255,255,.07);left:-90px;bottom:-110px}
 .logo-row{display:flex;align-items:center;gap:14px}
-.logo-mark{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#d9bd80,#a8843c);color:#0a3b2c;display:grid;place-items:center;font-weight:800;font-size:22px;box-shadow:0 8px 22px rgba(0,0,0,.22)}
+.logo-mark{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,#d9c185,#b08c3a);color:#0a3b2c;display:grid;place-items:center;font-weight:800;font-size:22px;box-shadow:0 8px 22px rgba(0,0,0,.22)}
 .logo-text b{font-size:19px;display:block;line-height:1.3}
 .logo-text span{font-size:11.5px;color:#bcd6c8}
 .auth-brand h1{font-size:38px;line-height:1.35;margin:0 0 14px;font-weight:800}
@@ -66,7 +67,7 @@ p{margin:0}
 
 /* ---------- shell ---------- */
 .shell{display:flex;min-height:100vh}
-.sidebar{width:262px;flex:none;background:linear-gradient(180deg,#0b3f2f 0%,#0a4d39 55%,#08352a 100%);color:#eaf3ed;position:fixed;inset:0 0 0 auto;display:flex;flex-direction:column;padding:22px 16px 18px;z-index:20}
+.sidebar{width:262px;flex:none;background:linear-gradient(180deg,#0d4630 0%,#0f5132 55%,#0a3625 100%);color:#eaf3ed;position:fixed;inset:0 0 0 auto;display:flex;flex-direction:column;padding:22px 16px 18px;z-index:20}
 .side-brand{display:flex;align-items:center;gap:11px;padding:2px 8px 18px;border-bottom:1px solid rgba(255,255,255,.10)}
 .side-brand .logo-mark{width:42px;height:42px;border-radius:13px;font-size:18px}
 .side-brand b{font-size:16px;display:block;line-height:1.35}
@@ -237,4 +238,17 @@ td b{font-weight:600}
   .tabs .tab{flex:0 0 auto;padding:8px 10px;font-size:11.5px}
   .page-head,.head-actions{flex-wrap:wrap}
   .kpi-grid,.grid-3{grid-template-columns:minmax(0,1fr)!important}
+}
+
+/* ===== انتقالات الشاشات: المحتوى بس هو اللي يتحرك ===== */
+@keyframes pgInFwd{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+@keyframes pgInBack{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.page>.pg-in-fwd{animation:pgInFwd 200ms cubic-bezier(.2,.7,.3,1) both}
+.page>.pg-in-back{animation:pgInBack 200ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes chInFwd{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes chInBack{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+.ch-in-fwd{animation:chInFwd 190ms cubic-bezier(.2,.7,.3,1) both}
+.ch-in-back{animation:chInBack 190ms cubic-bezier(.2,.7,.3,1) both}
+@media (prefers-reduced-motion:reduce){
+  .page>.pg-in-fwd,.page>.pg-in-back,.ch-in-fwd,.ch-in-back{animation:none!important;transform:none!important;opacity:1!important}
 }
